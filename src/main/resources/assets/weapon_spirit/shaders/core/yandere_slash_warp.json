@@ -1,0 +1,18 @@
+{
+  "vertex": "weapon_spirit:yandere_slash_warp",
+  "fragment": "weapon_spirit:yandere_slash_warp",
+  "attributes": ["Position"],
+  "samplers": [
+    { "name": "SceneColor" }
+  ],
+  "uniforms": [
+    { "name": "ViewProj", "type": "matrix4x4", "count": 16, "values": [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] },
+    { "name": "Start", "type": "float", "count": 3, "values": [0, 0, 0] },
+    { "name": "End", "type": "float", "count": 3, "values": [0, 0, 1] },
+    { "name": "Aspect", "type": "float", "count": 1, "values": [1] },
+    { "name": "Strength", "type": "float", "count": 1, "values": [0.010] },
+    { "name": "Width", "type": "float", "count": 1, "values": [0.045] },
+    { "name": "Curve", "type": "float", "count": 1, "values": [0.10] },
+    { "name": "Time", "type": "float", "count": 1, "values": [0] }
+  ]
+}

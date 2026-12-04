@@ -1,0 +1,26 @@
+{
+  "parent": "weapon_spirit:jesus_and_judas",
+  "display": {
+    "icon": {
+      "item": "weapon_spirit:humanity"
+    },
+    "title": {
+      "translate": "advancements.weapon_spirit.zarathustra.title"
+    },
+    "description": {
+      "translate": "advancements.weapon_spirit.zarathustra.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 500
+  }
+}

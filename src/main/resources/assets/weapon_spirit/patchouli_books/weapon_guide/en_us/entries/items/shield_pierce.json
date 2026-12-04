@@ -1,0 +1,13 @@
+{
+  "name": "千杀弓箭：打穿护盾",
+  "icon": "minecraft:bow",
+  "category": "weapon_spirit:items",
+  "read_by_default": false,
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "text",
+      "text": "弓杀敌达到 $(6)1 000$() 后：箭矢可以$(l)穿透「免疫弹射物」的护盾$()，例如$(4)凋零半血后的护盾$()。$(br2)原理：命中后若目标一点血都没掉，就换一种伤害类型再打一次。$(br2)阈值可在 config 改。"
+    }
+  ]
+}

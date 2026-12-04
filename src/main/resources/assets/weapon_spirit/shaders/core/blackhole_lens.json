@@ -1,0 +1,19 @@
+{
+  "vertex": "weapon_spirit:blackhole_lens",
+  "fragment": "weapon_spirit:blackhole_lens",
+  "attributes": ["Position"],
+  "samplers": [
+    { "name": "SceneColor" },
+    { "name": "SceneDepth" }
+  ],
+  "uniforms": [
+    { "name": "ViewProj", "type": "matrix4x4", "count": 16, "values": [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] },
+    { "name": "InvViewProj", "type": "matrix4x4", "count": 16, "values": [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] },
+    { "name": "Center", "type": "float", "count": 3, "values": [0,0,0] },
+    { "name": "Radius", "type": "float", "count": 1, "values": [1] },
+    { "name": "Strength", "type": "float", "count": 1, "values": [1] },
+    { "name": "Tilt", "type": "float", "count": 1, "values": [0.3] },
+    { "name": "Time", "type": "float", "count": 1, "values": [0] },
+    { "name": "DiskIntensity", "type": "float", "count": 1, "values": [1] }
+  ]
+}

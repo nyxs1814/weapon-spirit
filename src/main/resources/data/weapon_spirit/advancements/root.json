@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "weapon_spirit:soul_essence"
+    },
+    "title": {
+      "translate": "advancements.weapon_spirit.root.title"
+    },
+    "description": {
+      "translate": "advancements.weapon_spirit.root.description"
+    },
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false,
+    "background": "minecraft:textures/gui/advancements/backgrounds/stone.png"
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 0
+  }
+}

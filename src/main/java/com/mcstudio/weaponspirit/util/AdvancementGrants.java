@@ -1,0 +1,62 @@
+package com.mcstudio.weaponspirit.util;
+
+import com.mcstudio.weaponspirit.LifeEnchant;
+import net.minecraft.advancements.Advancement;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * 成就发放。
+ *
+ * 全部成就的判定标准都是 {@code minecraft:impossible}，由代码在对应时机用
+ * {@link net.minecraft.server.PlayerAdvancements#award} 手动授予；
+ * 这样不依赖原版触发器能否表达我们的事件（例如「武器自己飞回来」）。
+ */
+public final class AdvancementGrants {
+
+    /** 成就 id（不含命名空间路径前缀）。 */
+    public static final String ROOT = "root";
+    public static final String LOYALTY = "loyalty";
+    public static final String KILLS_100 = "kills_100";
+    public static final String KILLS_1000 = "kills_1000";
+    public static final String KILLS_10000 = "kills_10000";
+    public static final String YANDERE_BREAK = "yandere_break";
+    public static final String YANDERE_OUTRANKED = "yandere_outranked";
+    public static final String RESTORED = "restored";
+    public static final String GUARD_SAVE = "guard_save";
+    public static final String PIERCE = "pierce";
+    /** 隐藏线：击杀最大生命 ≥ 666 的生物。 */
+    public static final String DAVID_AND_GOLIATH = "david_and_goliath";
+    /** 隐藏线：染血之枪击杀过凋零 + 神名人类。 */
+    public static final String JESUS_AND_JUDAS = "jesus_and_judas";
+    /** 隐藏线终局：灵魂充盈下用染血之枪击杀末影龙。 */
+    public static final String ZARATHUSTRA = "zarathustra";
+    /** 隐藏：用弓近战击杀末影人，第一次获得「末影猎杀者」。 */
+    public static final String END_HUNTER = "end_hunter";
+
+    private AdvancementGrants() {
+    }
+
+    /** 授予成就（重复调用无副作用）。 */
+    public static void grant(ServerPlayer player, String id, String criterion) {
+        if (player == null) {
+            return;
+        }
+        // FakePlayer / 某些构造路径下 player.server 可能是 null，退回用当前 level 的 server，
+        // 否则成就会被静默丢弃（第 6 期新增成就的自动化测试就是被这个坑掉的）。
+        var server = player.server != null ? player.server : player.level().getServer();
+        if (server == null) {
+            return;
+        }
+        ResourceLocation key = new ResourceLocation(LifeEnchant.MOD_ID, id);
+        Advancement holder = server.getAdvancements().getAdvancement(key);
+        if (holder == null) {
+            return;
+        }
+        player.getAdvancements().award(holder, criterion);
+    }
+
+    public static void grant(ServerPlayer player, String id) {
+        grant(player, id, "unlock");
+    }
+}

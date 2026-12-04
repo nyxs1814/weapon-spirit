@@ -1,0 +1,26 @@
+{
+  "parent": "weapon_spirit:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:diamond_sword"
+    },
+    "title": {
+      "translate": "advancements.weapon_spirit.kills_1000.title"
+    },
+    "description": {
+      "translate": "advancements.weapon_spirit.kills_1000.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

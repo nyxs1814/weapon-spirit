@@ -1,0 +1,26 @@
+{
+  "parent": "weapon_spirit:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:shield"
+    },
+    "title": {
+      "translate": "advancements.weapon_spirit.guard_save.title"
+    },
+    "description": {
+      "translate": "advancements.weapon_spirit.guard_save.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 150
+  }
+}

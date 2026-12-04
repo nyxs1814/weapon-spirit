@@ -1,0 +1,123 @@
+# CurseForge release copy — Weapon Spirit
+
+> Ready-to-paste English text for the CurseForge project page.
+> Build: `build/libs/weapon_spirit-0.3.1.beta-forge-1.20.1.jar` · Minecraft 1.20.1 · Forge 47.3.0
+
+---
+
+## Project name
+
+**Weapon Spirit**
+
+Shorter alternative if the 64-character limit is tight: `Weapon Spirit — Living Weapon Enchantment`
+
+---
+
+## Summary (one sentence, for the preview card)
+
+> **Every sword and bow can awaken as a Weapon Spirit that talks to you, grows with every kill, returns when loyal, and eventually tears holes in reality with its own ultimate.**
+
+---
+
+## Short description (optional, for the "About" intro)
+
+Weapon Spirit is a Forge mod that turns an ordinary enchantment into a relationship. Enchant a weapon
+with **Life**, awaken it with blood, and it gains a personality of its own — Tsundere, Sunny, Cold or
+Yandere — with two dialogue tiers that switch as your kill count grows. Weapons level through named
+stages, roll randomized perks, guard you from lethal blows, fly back to your hand, and at 10,000 kills
+unlock a signature ultimate you can cast with a key.
+
+---
+
+## Changelog (0.3.1-beta — preview)
+
+```
+0.3.1-beta  (preview)
+
+Fixes
+- Yandere bow ultimate: black hole reverted to a fixed-distance trigger at cast time
+  (casting spawns it ~20 blocks ahead along your look/aim point). Pull radius stays at 14 blocks.
+- Quick Draw (疾弦): now auto-fires exactly one arrow per draw when rapid fire is off
+  (previously it re-fired every tick, which made the bow jitter and stall). Releases on let-go.
+- Removed leftover black-hole arrow tagging code paths that are no longer used.
+
+Verified
+- Unit tests: 78/78
+- In-game GameTests: 52/52
+- Client smoke run: normal (26 scripted screenshots)
+```
+
+### Earlier rounds in this preview series
+
+```
+0.3.0-beta
+- Quick Draw decoupled from the rapid-fire toggle; Quick Draw bonus capped at +150%
+- Rapid fire reworked: keeps the bow drawn and fires on a cooldown instead of stopping
+  the use state every shot (no more one-shot-then-jitter)
+- Deadly Shot: the extra arrow is now fired from an orbiting "funnel" (persona-colored)
+  instead of doubling the original arrow's damage
+
+0.2.9-beta
+- Ghost arrow fix: realign freshly spawned arrows to the crosshair with zero spread
+- Black hole pull radius 7 → 14 blocks
+```
+
+---
+
+## Feature highlights (for the page body)
+
+- **Living enchantment** — Life I/II on swords, bows, crossbows and tridents; never from an enchanting
+  table, only from librarians, End City and Bastion loot.
+- **Four personalities, two dialogue tiers** — Tsundere / Sunny / Cold / Yandere, each with a low-affinity
+  and a high-affinity set (switches at 1,000 kills) plus tips, milestones and boss one-liners.
+- **Named growth stages** — 0 / 100 / 1k / 10k / 20k / 30k / 40k / 50k kills, each personality with its
+  own stage names; 2-level weapons gain one extra stage.
+- **Randomized perks** with rarity colors (common / rare / epic / legendary) and a reroll economy.
+- **Ultimates at 10,000 kills** — ranged and melee variants that genuinely differ:
+  Sunny drops a single giant light pillar that follows you (melee) or a rain of pillars (bow);
+  Cold erases mob AI inside a following frost domain (melee) or fires orbiting cannons (bow);
+  Tsundere cleaves terrain / fires a long piercing beam; Yandere opens a screen-warping black hole.
+- **Loyalty** — awakened weapons with vanilla Loyalty fly back to their owner.
+- **Protection** — the spirit can take a lethal hit for you once.
+
+---
+
+## Technical
+
+| | |
+| --- | --- |
+| Minecraft | 1.20.1 |
+| Loader | Forge 47.3.0 |
+| Java | 17 |
+| Side | Client + Server (rendering is client-only) |
+| Dependencies | None required (Patchouli optional, for the in-game guide) |
+
+---
+
+## AI disclosure (paste into the Description body)
+
+CurseForge has no dedicated "AI content" checkbox in the project wizard, and its moderation policy
+*requires* a visible disclaimer mainly for AI-modified **showcase images** that could misrepresent the
+mod. To avoid any doubt, say it plainly in the body:
+
+> **AI disclosure:** most of the Java code in this mod was written with generative AI assistance
+> (LLM coding assistants) under my direction and design. Several particle textures were generated with
+> an image model from specifications I wrote. All dialogue, design decisions, integration, balancing and
+> in-game testing were done by me; every asset was reviewed before shipping. The mod does **not**
+> generate content at runtime.
+
+If the upload flow offers a per-file AI disclosure dropdown (Minor / Moderate / Significant),
+choose **Significant** — the majority of the code was AI-assisted.
+
+## Where each text goes
+
+| CurseForge field | What it is | What to put there |
+| --- | --- | --- |
+| Project name | title | `Weapon Spirit` |
+| Summary | one line under the title (preview card) | the one-sentence summary above |
+| Description | the **project page body** ("About This Project") | intro + feature highlights + AI disclosure + license + credits |
+| Changelog | per-file field shown under the download | the `0.3.1-beta` changelog block above |
+
+The Description editor **is** the body — it accepts Markdown (or the WYSIWYG toggle) and is what readers
+scroll through on the project page. Screenshots and videos are attached separately in the project gallery,
+not pasted inside the description.

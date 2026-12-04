@@ -1,0 +1,38 @@
+# ---- Gradle / 构建产物 ----
+.gradle/
+.gradle-home/
+build/
+out/
+!gradle/wrapper/gradle-wrapper.jar
+
+# ---- 运行目录（存档、日志、截图、探针） ----
+run/
+run-data/
+logs/
+.bootstrap/
+dist/
+tools/
+.mcstudio/
+mcdev-probe/
+
+# ---- 工坊内部工作区（补丁脚本、备份、参考工程解包） ----
+.gameplay/
+
+# ---- IDE ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# ---- 系统 ----
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# ---- 本地配置 / 临时文件 ----
+*.log
+local.properties

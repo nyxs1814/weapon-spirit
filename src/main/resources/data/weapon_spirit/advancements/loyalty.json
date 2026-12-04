@@ -1,0 +1,26 @@
+{
+  "parent": "weapon_spirit:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:compass"
+    },
+    "title": {
+      "translate": "advancements.weapon_spirit.loyalty.title"
+    },
+    "description": {
+      "translate": "advancements.weapon_spirit.loyalty.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

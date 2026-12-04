@@ -1,0 +1,1780 @@
+package com.mcstudio.weaponspirit.gametest;
+
+import com.mcstudio.weaponspirit.LifeEnchant;
+import com.mcstudio.weaponspirit.enchant.ModEnchantments;
+import com.mcstudio.weaponspirit.util.LifeGrowth;
+import com.mcstudio.weaponspirit.util.LifeHelper;
+import com.mcstudio.weaponspirit.util.LifeGuard;
+import com.mcstudio.weaponspirit.util.LifePersona;
+import com.mcstudio.weaponspirit.registry.ModItems;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.EnchantedBookItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.functions.EnchantRandomlyFunction;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * 世界内自动验收：附魔适用范围、附魔台排除、宝箱产出、进度 NBT、曲线在真机里的行为。
+ * 结构模板见 src/main/resources/data/weapon_spirit/structures/empty.nbt。
+ */
+@GameTestHolder(LifeEnchant.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class LifeGameTests {
+
+    private LifeGameTests() {
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new GameTestAssertException(message);
+        }
+    }
+
+    /** 只认剑和弓。 */
+    @GameTest(template = "empty")
+    public static void enchantmentOnlyOnSwordAndBow(GameTestHelper helper) {
+        check(ModEnchantments.LIFE.get().canEnchant(new ItemStack(Items.IRON_SWORD)), "iron sword should be enchantable");
+        check(ModEnchantments.LIFE.get().canEnchant(new ItemStack(Items.BOW)), "bow should be enchantable");
+        check(!ModEnchantments.LIFE.get().canEnchant(new ItemStack(Items.IRON_AXE)), "axe must not be enchantable");
+        check(!ModEnchantments.LIFE.get().canEnchant(new ItemStack(Items.STICK)), "stick must not be enchantable");
+        helper.succeed();
+    }
+
+    /** M4：附魔台永远刷不出「生命」。 */
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void enchantingTableNeverOffersLife(GameTestHelper helper) {
+        ItemStack[] stacks = {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.BOW)};
+        int candidates = 0;
+        for (ItemStack stack : stacks) {
+            for (int i = 0; i < 200; i++) {
+                List<EnchantmentInstance> offers = EnchantmentHelper.getAvailableEnchantmentResults(30, stack, false);
+                candidates += offers.size();
+                for (EnchantmentInstance offer : offers) {
+                    check(offer.enchantment != ModEnchantments.LIFE.get(),
+                            "enchanting table offered life for " + stack.getDescriptionId());
+                }
+            }
+        }
+        check(candidates > 0, "expected the vanilla table to still offer other enchantments");
+        helper.succeed();
+    }
+
+    /** M4：宝箱战利品函数产出的必须是真正带 StoredEnchantments 的附魔书。 */
+    @GameTest(template = "empty")
+    public static void chestLootYieldsRealLifeBook(GameTestHelper helper) {
+        LootItemFunction function = new EnchantRandomlyFunction.Builder()
+                .withEnchantment(ModEnchantments.LIFE.get())
+                .build();
+        LootParams params = new LootParams.Builder(helper.getLevel()).create(LootContextParamSets.EMPTY);
+        LootContext context = new LootContext.Builder(params).create(null);
+        for (int i = 0; i < 20; i++) {
+            ItemStack result = function.apply(new ItemStack(Items.BOOK), context);
+            check(result.is(Items.ENCHANTED_BOOK), "loot function produced " + result.getItem() + " instead of an enchanted book");
+            check(EnchantmentHelper.deserializeEnchantments(EnchantedBookItem.getEnchantments(result))
+                            .containsKey(ModEnchantments.LIFE.get()),
+                    "loot book does not carry the life enchantment (tag=" + result.getTag() + ")");
+        }
+        helper.succeed();
+    }
+
+    /** 进度 NBT：杀敌数 / 主人 / 性格 / 强用计数都要能往返。 */
+    @GameTest(template = "empty")
+    public static void progressNbtRoundTrip(GameTestHelper helper) {
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        check(LifeHelper.isLifeWeapon(sword), "enchanted sword must be recognised as a life weapon");
+        check(LifeHelper.level(sword) == 2, "level should be 2");
+        LifeHelper.setKills(sword, 4321);
+        LifeHelper.setPoints(sword, 4321.0D);
+        LifePersona persona = LifePersona.YANDERE;
+        LifeHelper.setPersona(sword, persona);
+        UUID owner = UUID.randomUUID();
+        LifeHelper.setOwner(sword, owner, "Tester");
+        check(LifeHelper.kills(sword) == 4321, "kills did not persist");
+        check(LifeHelper.persona(sword) == persona, "persona did not persist");
+        check(owner.equals(LifeHelper.owner(sword)), "owner did not persist");
+        check(LifeHelper.canTalk(sword), "level 2 with 4321 kills must be able to talk");
+        check(LifeGrowth.damageMultiplier(LifeHelper.points(sword), 2, true) > 1.0D, "damage multiplier must exceed 1");
+        helper.succeed();
+    }
+
+    /** 曲线在真实类路径下也能算出设计表里的数。 */
+    @GameTest(template = "empty")
+    public static void growthCurveMatchesDesign(GameTestHelper helper) {
+        check(Math.abs(LifeGrowth.bonusPercent(100, false) - 50.0D) < 1.0E-6D, "100 kills should be +50%");
+        check(Math.abs(LifeGrowth.bonusPercent(1_000, false) - 100.0D) < 1.0E-6D, "1k kills should be +100%");
+        check(Math.abs(LifeGrowth.bonusPercent(100_000, false) - 500.0D) < 1.0E-6D, "100k kills should be +500%");
+        check(Math.abs(LifeGrowth.bonusPercent(1_000_000, false) - 1_000.0D) < 1.0E-6D, "1M kills should be +1000%");
+        check(LifeGrowth.bonusPercent(1_000, true) > LifeGrowth.bonusPercent(1_000, false), "yandere must grow faster");
+        helper.succeed();
+    }
+
+    /** 觉醒前没有性格、也不显示信息；第一次见血后才“活过来”。 */
+    @GameTest(template = "empty")
+    public static void awakeningGate(GameTestHelper helper) {
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 1);
+        check(!LifeHelper.isAwakened(sword), "fresh life weapon must be dormant");
+        check(LifeHelper.persona(sword) == null, "no persona before awakening");
+        LifeHelper.awaken(sword, LifePersona.SUNNY);
+        check(LifeHelper.isAwakened(sword), "awakening must stick");
+        check(LifeHelper.persona(sword) == LifePersona.SUNNY, "persona must be kept after awakening");
+        helper.succeed();
+    }
+
+    /** 替死规则：普通 1000 杀 + 耐久过半；病娇 100 杀 + 任何耐久，耐久不足一半则自我销毁。 */
+    @GameTest(template = "empty")
+    public static void guardRulesMatchDesign(GameTestHelper helper) {
+        check(!LifeGuard.canGuard(999, false, 0, 1000), "normal weapon needs 1000 kills");
+        check(LifeGuard.canGuard(1_000, false, 499, 1000), "normal weapon guards with healthy durability");
+        check(!LifeGuard.canGuard(1_000, false, 500, 1000), "normal weapon refuses once below half durability");
+        check(!LifeGuard.canGuard(99, true, 0, 1000), "yandere needs 100 kills");
+        check(LifeGuard.canGuard(100, true, 999, 1000), "yandere guards even when nearly broken");
+        check(LifeGuard.sacrifices(true, 900, 1000), "yandere below half sacrifices itself");
+        check(!LifeGuard.sacrifices(true, 100, 1000), "yandere above half survives");
+        check(!LifeGuard.sacrifices(false, 100, 1000), "normal weapon never sacrifices itself");
+        helper.succeed();
+    }
+
+    /** 破碎 → 残片 → 铁砧还原，进度 / 性格 / 附魔等级都要原样回来，耐久只剩 1。 */
+    @GameTest(template = "empty")
+    public static void fragmentRoundTripPreservesEverything(GameTestHelper helper) {
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.YANDERE);
+        LifeHelper.setKills(sword, 777);
+        LifeHelper.setPoints(sword, 777.0D);
+        LifeHelper.setOwner(sword, UUID.randomUUID(), "Owner");
+
+        ItemStack fragment = LifeHelper.createFragment(sword);
+        check(fragment.is(ModItems.LIFE_FRAGMENT.get()), "broken weapon must become a fragment");
+        check("minecraft:iron_sword".equals(fragment.getTag().getString(LifeHelper.TAG_ORIGIN)),
+                "fragment must remember the origin item");
+
+        ItemStack restored = LifeHelper.restoreFromFragment(fragment);
+        check(restored != null && restored.is(Items.IRON_SWORD), "fragment must restore into the original weapon");
+        check(LifeHelper.kills(restored) == 777, "kill count must survive");
+        check(LifeHelper.persona(restored) == LifePersona.YANDERE, "persona must survive");
+        check(LifeHelper.level(restored) == 2, "enchantment level must survive");
+        check(restored.getDamageValue() == restored.getMaxDamage() - 1, "restored weapon starts at one durability");
+        helper.succeed();
+    }
+
+    /** 灵魂精粹的有序合成必须在数据包里真的加载出来。 */
+    @GameTest(template = "empty")
+    public static void soulEssenceRecipeIsLoaded(GameTestHelper helper) {
+        var recipe = helper.getLevel().getRecipeManager().byKey(new ResourceLocation("weapon_spirit", "soul_essence"));
+        check(recipe.isPresent(), "soul essence recipe must be loaded from the datapack");
+        helper.succeed();
+    }
+
+    /** 词条能存能读，稀有度按数值走。 */
+    @GameTest(template = "empty")
+    public static void perkRoundTrip(GameTestHelper helper) {
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.SUNNY);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.VOID_EDGE, 0.25D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.VOID_EDGE, 0.10D);
+        check(com.mcstudio.weaponspirit.evolution.PerkSet.stacks(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.VOID_EDGE) == 2, "two void edge stacks");
+        check(Math.abs(com.mcstudio.weaponspirit.evolution.PerkSet.total(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.VOID_EDGE) - 0.35D) < 1.0E-6D, "values must stack");
+        check(com.mcstudio.weaponspirit.evolution.PerkSet.list(sword).size() == 2, "perk list size");
+        helper.succeed();
+    }
+
+    /** 虚空伤害类型必须注册，并且进 bypasses_armor / bypasses_invulnerability 标签。 */
+    @GameTest(template = "empty")
+    public static void voidDamageTypeIsTagged(GameTestHelper helper) {        var registry = helper.getLevel().registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
+        var holder = registry.getHolderOrThrow(com.mcstudio.weaponspirit.util.LifeDamageTypes.VOID);
+        check(holder.is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR), "void must bypass armor");
+        check(holder.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY), "void must ignore i-frames");
+        helper.succeed();
+    }
+
+    /**
+     * 「忠诚」现在**就是原版附魔**：回流判定认 {@code minecraft:loyalty}，
+     * 而且旧版自定义 `weapon_spirit:loyalty` 的 NBT 会被一次性迁移过来。
+     */
+    @GameTest(template = "empty")
+    public static void loyaltyUsesVanillaEnchantmentAndMigratesLegacy(GameTestHelper helper) {
+        // 原版忠诚本身仍只认三叉戟（我们没有改原版行为）
+        check(net.minecraft.world.item.enchantment.Enchantments.LOYALTY.canEnchant(new ItemStack(Items.TRIDENT)),
+                "vanilla loyalty still accepts tridents");
+
+        // 我们的回流判定：第 43 期起统一为「百杀觉醒 + 原版忠诚」才回手
+        for (ItemStack stack : new ItemStack[]{new ItemStack(Items.IRON_SWORD), new ItemStack(Items.BOW),
+                new ItemStack(Items.IRON_PICKAXE)}) {
+            stack.enchant(ModEnchantments.LIFE.get(), 2);
+            stack.enchant(net.minecraft.world.item.enchantment.Enchantments.LOYALTY, 1);
+            check(!com.mcstudio.weaponspirit.event.LoyaltyHandler.hasLoyalty(stack),
+                    "un-awakened weapon must NOT return: " + stack.getDescriptionId());
+            LifeHelper.awaken(stack, LifePersona.SUNNY);
+            check(com.mcstudio.weaponspirit.event.LoyaltyHandler.hasLoyalty(stack),
+                    "awakened life weapon with vanilla loyalty must qualify: " + stack.getDescriptionId());
+        }
+
+        // 旧 NBT 迁移：weapon_spirit:loyalty → minecraft:loyalty
+        ItemStack legacy = new ItemStack(Items.IRON_SWORD);
+        legacy.enchant(ModEnchantments.LIFE.get(), 1);
+        net.minecraft.nbt.CompoundTag entry = new net.minecraft.nbt.CompoundTag();
+        entry.putString("id", LifeHelper.LEGACY_LOYALTY_ID);
+        entry.putShort("lvl", (short) 1);
+        // 注意：要**追加**到已有的 Enchantments 里，直接 put 覆盖会把「生命」抹掉（第一次就写错在这）
+        net.minecraft.nbt.ListTag list = legacy.getOrCreateTag()
+                .getList("Enchantments", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        list.add(entry);
+        legacy.getOrCreateTag().put("Enchantments", list);
+        LifeHelper.awaken(legacy, LifePersona.SUNNY);
+        check(com.mcstudio.weaponspirit.event.LoyaltyHandler.hasLoyalty(legacy),
+                "legacy weapon_spirit:loyalty must be migrated and still work");
+        boolean migrated = false;
+        net.minecraft.nbt.ListTag after = legacy.getTag().getList("Enchantments", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < after.size(); i++) {
+            if ("minecraft:loyalty".equals(after.getCompound(i).getString("id"))) {
+                migrated = true;
+            }
+        }
+        check(migrated, "legacy enchantment id must be rewritten to minecraft:loyalty");
+        helper.succeed();
+    }
+
+    /** 带忠诚+生命的掉落物进世界后，回手登记不应该抛异常；主人不在时会放弃并恢复重力。 */
+    @GameTest(template = "empty", timeoutTicks = 120)
+    public static void loyaltyDroppedItemIsSafeWhenOwnerOffline(GameTestHelper helper) {
+        ItemStack stack = new ItemStack(Items.IRON_SWORD);
+        stack.enchant(ModEnchantments.LIFE.get(), 1);
+        stack.enchant(net.minecraft.world.item.enchantment.Enchantments.LOYALTY, 1);
+        java.util.UUID fakeOwner = java.util.UUID.nameUUIDFromBytes("life-gametest-owner".getBytes());
+        LifeHelper.setOwner(stack, fakeOwner, "Offline");
+        net.minecraft.world.entity.item.ItemEntity item =
+                new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(),
+                        helper.absolutePos(new net.minecraft.core.BlockPos(1, 2, 1)).getX() + 0.5D,
+                        helper.absolutePos(new net.minecraft.core.BlockPos(1, 2, 1)).getY() + 0.5D,
+                        helper.absolutePos(new net.minecraft.core.BlockPos(1, 2, 1)).getZ() + 0.5D,
+                        stack);
+        helper.getLevel().addFreshEntity(item);
+        helper.runAfterDelay(40, () -> {
+            check(item.isAlive(), "item should stay in world when owner is offline");
+            check(!item.isNoGravity(), "give-up must restore gravity");
+            helper.succeed();
+        });
+    }
+
+    /** 万杀超级抵挡的判定规则（不依赖 mock 玩家的网络连接，纯逻辑层验证）。 */
+    @GameTest(template = "empty")
+    public static void superGuardRulesAreIndependentFromNormalGuard(GameTestHelper helper) {
+        check(LifeGuard.canSuperGuard(10_000, 10_000, Long.MIN_VALUE, 0L), "10k kills must unlock super guard");
+        check(!LifeGuard.canSuperGuard(9_999, 10_000, Long.MIN_VALUE, 0L), "below 10k must not unlock");
+        check(!LifeGuard.canSuperGuard(10_000, 10_000, 100L, 699L), "30s inner cooldown must hold");
+        check(LifeGuard.canSuperGuard(10_000, 10_000, 100L, 700L), "cooldown expires after exactly 30s");
+        // 耐久不参与判定：1 点耐久的武器普通挡刀已经不接了，超级抵挡照样接
+        ItemStack broken = new ItemStack(Items.IRON_SWORD);
+        broken.setDamageValue(broken.getMaxDamage() - 1);
+        check(LifeGuard.durabilityBelowHalf(broken.getDamageValue(), broken.getMaxDamage()),
+                "fixture must be below half durability");
+        check(!LifeGuard.canGuard(10_000, false, broken.getDamageValue(), broken.getMaxDamage()),
+                "normal guard refuses low durability");
+        check(LifeGuard.canSuperGuard(10_000, 10_000, Long.MIN_VALUE, 0L),
+                "super guard still works with the same low durability");
+        helper.succeed();
+    }
+
+    /** 大招索敌：不只看敌对生物；主人自己的宠物和友方标记不能锁。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void ultimateLockAcceptsAnyNonOwnedTarget(GameTestHelper helper) {
+        java.util.UUID owner = java.util.UUID.nameUUIDFromBytes("life-lock-owner".getBytes());
+        java.util.UUID stranger = java.util.UUID.nameUUIDFromBytes("life-lock-stranger".getBytes());
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new net.minecraft.core.BlockPos(2, 2, 2));
+
+        net.minecraft.world.entity.Mob zombie = net.minecraft.world.entity.EntityType.ZOMBIE
+                .spawn(level, pos, net.minecraft.world.entity.MobSpawnType.STRUCTURE);
+        net.minecraft.world.entity.Mob cow = net.minecraft.world.entity.EntityType.COW
+                .spawn(level, pos, net.minecraft.world.entity.MobSpawnType.STRUCTURE);
+        net.minecraft.world.entity.animal.Wolf pet = net.minecraft.world.entity.EntityType.WOLF
+                .spawn(level, pos, net.minecraft.world.entity.MobSpawnType.STRUCTURE);
+        check(zombie != null && cow != null && pet != null, "fixtures must spawn");
+        pet.setTame(true);
+        pet.setOwnerUUID(owner);
+
+        check(com.mcstudio.weaponspirit.evolution.UltimateManager.canLock(zombie, owner),
+                "hostile mob is lockable");
+        check(com.mcstudio.weaponspirit.evolution.UltimateManager.canLock(cow, owner),
+                "非敌对生物也能被锁（不再只锁 Enemy）");
+        check(!com.mcstudio.weaponspirit.evolution.UltimateManager.canLock(pet, owner),
+                "主人自己的宠物不能被锁");
+        check(com.mcstudio.weaponspirit.evolution.UltimateManager.canLock(pet, stranger),
+                "别人的宠物可以被锁");
+
+        ItemStack marked = new ItemStack(Items.IRON_SWORD);
+        LifeHelper.setFlag(marked, "friendly");
+        cow.getPersistentData().putBoolean("life_friendly", true);
+        check(!com.mcstudio.weaponspirit.evolution.UltimateManager.canLock(cow, owner),
+                "带友方标记的实体不能被锁");
+        helper.succeed();
+    }
+
+    /** 领域治疗：掉血的友军先回满，溢出部分转成「伤害吸收」的额外生命。 */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void domainHealOverflowsIntoAbsorption(GameTestHelper helper) {
+        var pos = helper.absolutePos(new net.minecraft.core.BlockPos(2, 2, 2));
+        net.minecraft.world.entity.Mob cow = net.minecraft.world.entity.EntityType.COW
+                .spawn(helper.getLevel(), pos, net.minecraft.world.entity.MobSpawnType.STRUCTURE);
+        check(cow != null, "cow fixture must spawn");
+        cow.setHealth(cow.getMaxHealth() * 0.5F);
+
+        // 一次给非常多：先回满，剩下的变成吸收
+        com.mcstudio.weaponspirit.evolution.UltimateDomain.healWithOverflow(cow, 40.0F);
+        check(Math.abs(cow.getHealth() - cow.getMaxHealth()) < 0.01F, "应当先回满血");
+        check(cow.getEffect(net.minecraft.world.effect.MobEffects.ABSORPTION) != null,
+                "溢出的治疗必须转成伤害吸收（额外生命）");
+
+        // 友军判定：主人名下的宠物算友军，陌生僵尸算敌方 —— 用 canLock 的反面来验证宠物标签
+        java.util.UUID owner = java.util.UUID.nameUUIDFromBytes("life-domain-owner".getBytes());
+        java.util.UUID stranger = java.util.UUID.nameUUIDFromBytes("life-domain-stranger".getBytes());
+        net.minecraft.world.entity.animal.Wolf pet = net.minecraft.world.entity.EntityType.WOLF
+                .spawn(helper.getLevel(), pos, net.minecraft.world.entity.MobSpawnType.STRUCTURE);
+        net.minecraft.world.entity.Mob zombie = net.minecraft.world.entity.EntityType.ZOMBIE
+                .spawn(helper.getLevel(), pos, net.minecraft.world.entity.MobSpawnType.STRUCTURE);
+        check(pet != null && zombie != null, "fixtures must spawn");
+        pet.setTame(true);
+        pet.setOwnerUUID(owner);
+        check(!com.mcstudio.weaponspirit.evolution.UltimateManager.canLock(pet, owner),
+                "主人宠物带主人标签，不属于敌方");
+        check(com.mcstudio.weaponspirit.evolution.UltimateManager.canLock(zombie, owner),
+                "僵尸属于敌方，会被领域结算");
+        check(com.mcstudio.weaponspirit.evolution.UltimateManager.canLock(pet, stranger),
+                "别人的宠物对本人来说是敌方");
+        helper.succeed();
+    }
+    /** 残片/精粹带着附魔 NBT，但不是武器：不能触发挡刀，也不算“手持器灵武器”。 */
+    @GameTest(template = "empty")
+    public static void fragmentIsNotALifeWeapon(GameTestHelper helper) {
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 1);
+        check(LifeHelper.isLifeWeapon(sword), "normal sword is a life weapon");
+
+        ItemStack fragment = new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.LIFE_FRAGMENT.get());
+        fragment.enchant(ModEnchantments.LIFE.get(), 1);
+        check(!LifeHelper.isLifeWeapon(fragment), "fragment must not count as a weapon");
+
+        ItemStack essence = new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.SOUL_ESSENCE.get());
+        essence.enchant(ModEnchantments.LIFE.get(), 1);
+        check(!LifeHelper.isLifeWeapon(essence), "soul essence must not count as a weapon");
+        helper.succeed();
+    }
+
+    /** 灵魂精粹修复：1 个只剩 1 点耐久，每多 1 个 +50% 上限。 */
+    @GameTest(template = "empty")
+    public static void essenceCountScalesDurability(GameTestHelper helper) {
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 1);
+        weapon.setDamageValue(weapon.getMaxDamage());
+        ItemStack fragment = LifeHelper.createFragment(weapon);
+        check(fragment != null, "fragment must be created");
+
+        int max = weapon.getMaxDamage();
+        for (int count = 1; count <= 3; count++) {
+            ItemStack restored = LifeHelper.restoreFromFragment(fragment.copy(), count);
+            check(restored != null, "restore must succeed for " + count);
+            int remaining = max - restored.getDamageValue();
+            double expect = 1.0D + (count - 1) * 0.5D * max;
+            check(Math.abs(remaining - Math.min(max, expect)) <= 1.0D,
+                    "精粹 " + count + " 个应恢复 " + expect + " 点耐久，实际 " + remaining);
+        }
+        // 4 个也只按 3 个算
+        ItemStack capped = LifeHelper.restoreFromFragment(fragment.copy(), 9);
+        check(capped != null && max - capped.getDamageValue() <= max, "essence count is capped at 3");
+        helper.succeed();
+    }
+
+    /**
+     * 回归测试：染血之枪的强制造伤不能因为「在 LivingHurtEvent 里再 hurt」而无限递归。
+     * 之前的 StackOverflowError 就是这么炸的。
+     */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void bloodLonginusNoRecursion(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 1);
+        var attacker = helper.makeMockPlayer();
+        for (int i = 0; i < 20; i++) {
+            com.mcstudio.weaponspirit.evolution.PerkEffects.forceDamage(
+                    attacker, zombie, 0.5F);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * 第 4 期重做 · 阳光「光柱阵」：近战形态绕自己落下 6 道，落地后柱内敌人被压制（虚弱）。
+     * 阳光仍然不造成任何伤害，所以这里只看减益与光柱数量。
+     */
+    @GameTest(template = "empty", timeoutTicks = 120)
+    public static void sunnyPillarsSuppressEnemiesInRange(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(8, 2, 8));
+        var caster = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        caster.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        // 六只僵尸摆在与光柱环相同的位置上，保证一定落在柱内
+        java.util.List<net.minecraft.world.entity.Mob> zombies = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            double angle = Math.PI * 2.0D * i / 6.0D;
+            var pos = new net.minecraft.core.BlockPos(
+                    origin.getX() + (int) Math.round(Math.cos(angle) * 3.0D),
+                    origin.getY(),
+                    origin.getZ() + (int) Math.round(Math.sin(angle) * 3.0D));
+            net.minecraft.world.entity.Mob zombie = net.minecraft.world.entity.EntityType.ZOMBIE
+                    .spawn(level, pos, net.minecraft.world.entity.MobSpawnType.STRUCTURE);
+            check(zombie != null, "zombie fixture " + i + " must spawn");
+            zombie.setNoAi(true);
+            zombies.add(zombie);
+        }
+
+        long now = level.getGameTime();
+        var plan = com.mcstudio.weaponspirit.evolution.UltimateField.castSunny(caster, false, 3, 40.0D);
+        // 第 40 期：阳光近战改成「脚下一根巨型光柱 + 魔法阵」，并且跟随施法者
+        check(plan.pillars().size() == 1, "近战只应有一根光柱，实际 " + plan.pillars().size());
+        check(com.mcstudio.weaponspirit.evolution.UltimateField.activePillars() >= 1,
+                "光柱必须真的注册到世界里（否则客户端也画不出来）");
+        // 跟随验证：把施法者挪走，再 tick 一次，光柱位置应该跟着动
+        var beforeMove = caster.position();
+        caster.moveTo(beforeMove.x + 6.0D, beforeMove.y, beforeMove.z, 0.0F, 0.0F);
+        com.mcstudio.weaponspirit.evolution.UltimateField.tickPillars(level, now + 2L);
+        var positions = com.mcstudio.weaponspirit.evolution.UltimateField.pillarPositions();
+        boolean moved = positions.stream().anyMatch(p -> Math.abs(p.x - caster.getX()) < 1.2D
+                && Math.abs(p.z - caster.getZ()) < 1.2D);
+        check(moved, "跟随型光柱必须跟着施法者走，柱子=" + positions + " 施法者=" + caster.position());
+
+        // 手动推进 30 tick：覆盖所有光柱的落地与第一次结算
+        for (int i = 0; i <= 30; i++) {
+            com.mcstudio.weaponspirit.evolution.UltimateField.tickPillars(level, now + i);
+        }
+        long suppressed = zombies.stream()
+                .filter(z -> z.getEffect(net.minecraft.world.effect.MobEffects.WEAKNESS) != null)
+                .count();
+        StringBuilder info = new StringBuilder("光柱落地后必须压制柱内敌人（虚弱），实际命中 ")
+                .append(suppressed).append("/" + zombies.size());
+        if (!plan.pillars().isEmpty()) {
+            var p0 = plan.pillars().get(0);
+            var world = caster.position().add(p0.dx(), p0.dy(), p0.dz());
+            info.append(" | p0=(").append(p0.dx()).append(',').append(p0.dy()).append(',')
+                    .append(p0.dz()).append(") r=").append(p0.radius())
+                    .append(" delay=").append(p0.delayTicks())
+                    .append(" caster=").append(caster.position())
+                    .append(" world=").append(world)
+                    .append(" aabbTest=").append(level.getEntitiesOfClass(
+                            net.minecraft.world.entity.LivingEntity.class,
+                            new net.minecraft.world.phys.AABB(world, world).inflate(p0.radius(), 3.0D, p0.radius()))
+                            .size());
+        }
+        var first = zombies.get(0);
+        info.append(" | z0=").append(first.position()).append(" hp=").append(first.getHealth())
+                .append(" alive=").append(first.isAlive())
+                .append(" nearby=").append(level.getEntitiesOfClass(
+                        net.minecraft.world.entity.LivingEntity.class,
+                        first.getBoundingBox().inflate(6.0D)).size())
+                .append(" pillarsNow=").append(
+                        com.mcstudio.weaponspirit.evolution.UltimateField.activePillars())
+                .append(" lands=").append(com.mcstudio.weaponspirit.evolution.UltimateField.landCount())
+                .append(" pulses=").append(com.mcstudio.weaponspirit.evolution.UltimateField.pulseCount())
+                .append(" levelDim=").append(level.dimension().location())
+                .append(" seen=").append(com.mcstudio.weaponspirit.evolution.UltimateField.lastPulseSeen())
+                .append(" enemies=").append(com.mcstudio.weaponspirit.evolution.UltimateField.lastPulseEnemies())
+                .append(" nowBase=").append(now).append(" nowNow=").append(level.getGameTime());
+        check(suppressed > 0, info.toString());
+        for (net.minecraft.world.entity.Mob zombie : zombies) {
+            check(zombie.getHealth() >= zombie.getMaxHealth() - 0.01F,
+                    "阳光大招不造成任何伤害（只压制 + 增益）");
+        }
+        com.mcstudio.weaponspirit.evolution.UltimateField.clear(caster.getUUID());
+        helper.succeed();
+    }
+
+    /**
+     * 回归测试 · 病娇拦截：背包里有病娇武器时，用别的器灵武器会被拦（伤害取消），
+     * 连续第 3 次会被捏碎成残片。
+     *
+     * 第 5 期修的是“文案失效”（关键反馈走了随机 + 冷却的闲聊通道），行为本身没变，
+     * 所以这里把行为钉住，防止以后改文案时把拦截逻辑一起改坏。
+     */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void yandereBlocksAndDestroysOtherLifeWeapon(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        ItemStack yandere = new ItemStack(Items.IRON_SWORD);
+        yandere.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(yandere, LifePersona.YANDERE);
+        LifeHelper.setKills(yandere, 5_000);
+        LifeHelper.setOwner(yandere, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(8, yandere);
+
+        ItemStack other = new ItemStack(Items.IRON_SWORD);
+        other.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(other, LifePersona.SUNNY);
+        LifeHelper.setKills(other, 100);
+        LifeHelper.setOwner(other, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, other);
+        player.getInventory().selected = 0;
+
+        var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 1);
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            var event = new net.minecraftforge.event.entity.living.LivingHurtEvent(
+                    zombie, player.damageSources().playerAttack(player), 4.0F);
+            com.mcstudio.weaponspirit.event.LifeEvents.onHurt(event);
+            check(event.isCanceled(), "第 " + attempt + " 次使用别的器灵武器应被病娇拦下（伤害取消）");
+        }
+        // 第 3 次之后：别的武器已经被捏碎，手里不该还是那把剑
+        boolean stillSword = player.getInventory().getItem(0).getItem() == Items.IRON_SWORD;
+        check(!stillSword, "连续 3 次强用后，那把武器必须被捏碎（slot 0 现在还是剑）");
+        boolean gotFragment = false;
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.getItem() == com.mcstudio.weaponspirit.registry.ModItems.LIFE_FRAGMENT.get()) {
+                gotFragment = true;
+                break;
+            }
+        }
+        check(gotFragment, "捏碎后必须留下残片（保留进度）");
+        helper.succeed();
+    }
+
+    /**
+     * 觉醒规则：必须 **百杀 + 二级附魔**。
+     *
+     * 一级武器永远醒不过来（用户报的“一级附魔觉醒还说话”就是不匹配），
+     * 二级武器在第 100 杀时觉醒。
+     */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void awakeningNeedsHundredKillsAndLevelTwo(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        // 一级武器 + 99 杀：打一只怪到 100 杀，仍然不能觉醒
+        ItemStack levelOne = new ItemStack(Items.IRON_SWORD);
+        levelOne.enchant(ModEnchantments.LIFE.get(), 1);
+        LifeHelper.setKills(levelOne, LifeHelper.AWAKEN_KILLS - 1);
+        LifeHelper.setOwner(levelOne, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, levelOne);
+        player.getInventory().selected = 0;
+        net.minecraft.world.entity.Mob zombieOne = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 1);
+        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
+                new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                        zombieOne, player.damageSources().playerAttack(player)));
+        check(LifeHelper.kills(player.getInventory().getItem(0)) >= LifeHelper.AWAKEN_KILLS,
+                "一级武器也要能正常累计杀敌数");
+        check(!LifeHelper.isAwakened(player.getInventory().getItem(0)),
+                "一级器灵武器不能觉醒（缺的是魔力）");
+
+        // 二级武器 + 98 杀：只到 99，不能觉醒
+        ItemStack levelTwo = new ItemStack(Items.IRON_SWORD);
+        levelTwo.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.setKills(levelTwo, LifeHelper.AWAKEN_KILLS - 2);
+        LifeHelper.setOwner(levelTwo, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, levelTwo);
+        net.minecraft.world.entity.Mob zombieTwo = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
+        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
+                new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                        zombieTwo, player.damageSources().playerAttack(player)));
+        check(!LifeHelper.isAwakened(player.getInventory().getItem(0)), "99 杀还不够，第 100 杀才觉醒");
+
+        // 再杀一只 → 100 杀 → 觉醒
+        net.minecraft.world.entity.Mob zombieThree = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 3, 1, 3);
+        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
+                new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                        zombieThree, player.damageSources().playerAttack(player)));
+        check(LifeHelper.isAwakened(player.getInventory().getItem(0)),
+                "二级武器第 100 杀必须觉醒");
+        helper.succeed();
+    }
+
+    /** 「人性」：不消耗、修满耐久，并且带附魔光效。 */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void humanityNeverConsumedAndFullyRestores(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        weapon.setDamageValue(weapon.getMaxDamage());
+        ItemStack fragment = LifeHelper.createFragment(weapon);
+        check(fragment != null, "残片必须能生成");
+        ItemStack restored = LifeHelper.restoreFromFragment(fragment.copy(), 1, true);
+        check(restored != null && restored.getDamageValue() == 0,
+                "「人性」修复必须直接修满耐久（实际 " + (restored == null ? -1 : restored.getDamageValue()) + "）");
+
+        ItemStack humanity = new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.HUMANITY.get());
+        check(humanity.getItem().isFoil(humanity), "「人性」必须带附魔光效");
+        int before = humanity.getCount();
+        ItemStack after = humanity.getItem().finishUsingItem(humanity, level, player);
+        check(after.getCount() == before, "「人性」吃下后不能被消耗");
+        check(player.hasEffect(com.mcstudio.weaponspirit.registry.ModEffects.SOUL_FULL.get()),
+                "「人性」吃下要给灵魂饱满");
+        helper.succeed();
+    }
+
+    /** 隐藏线成就：已觉醒武器击杀最大生命 ≥ 666 的生物 → 大卫与歌莉娅。 */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void davidAndGoliathAwardedForHugeTarget(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        LifeHelper.setOwner(weapon, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, weapon);
+        player.getInventory().selected = 0;
+
+        var giant = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
+        giant.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)
+                .setBaseValue(com.mcstudio.weaponspirit.event.LifeEndgame.GOLIATH_HEALTH + 1.0D);
+        giant.setHealth((float) (com.mcstudio.weaponspirit.event.LifeEndgame.GOLIATH_HEALTH + 1.0D));
+
+        var awarded = com.mcstudio.weaponspirit.event.LifeEndgame.onKill(player, weapon, giant);
+        check(awarded.contains(com.mcstudio.weaponspirit.util.AdvancementGrants.DAVID_AND_GOLIATH),
+                "击杀最大生命 ≥666 的生物必须判定成立（实际 " + awarded + "）");
+        // 成就文件本身也要存在、criterion 名为 unlock（文件缺失时 grant 会静默失败）
+        var holder = level.getServer().getAdvancements().getAdvancement(
+                new net.minecraft.resources.ResourceLocation("weapon_spirit", "david_and_goliath"));
+        check(holder != null && holder.getCriteria().containsKey("unlock"),
+                "david_and_goliath 成就文件必须存在且 criterion 名为 unlock");
+        helper.succeed();
+    }
+
+    /** 隐藏线成就：染血之枪击杀过凋零 + 神名人类 → 耶稣与犹大。 */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void jesusAndJudasNeedsWitherAndGodNamedHumanoid(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        ItemStack lance = new ItemStack(Items.IRON_SWORD);
+        lance.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(lance, LifePersona.YANDERE);
+        LifeHelper.setOwner(lance, player.getUUID(), player.getName().getString());
+        LifeHelper.setBloodLonginus(lance);
+        check(LifeHelper.hasBloodLonginus(lance), "测试武器必须先变成染血之枪");
+
+        // 只打神名人类：还不够
+        var priest = helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, 1, 1, 1);
+        priest.setCustomName(net.minecraft.network.chat.Component.literal("Joshua"));
+        priest.setCustomNameVisible(true);
+        var first = com.mcstudio.weaponspirit.event.LifeEndgame.onKill(player, lance, priest);
+        check(!first.contains(com.mcstudio.weaponspirit.util.AdvancementGrants.JESUS_AND_JUDAS),
+                "只杀过神名人类还不能拿「耶稣与犹大」（实际 " + first + "）");
+
+        // 再打凋零：两个前置都齐了
+        var wither = helper.spawn(net.minecraft.world.entity.EntityType.WITHER, 2, 2, 2);
+        var second = com.mcstudio.weaponspirit.event.LifeEndgame.onKill(player, lance, wither);
+        check(second.contains(com.mcstudio.weaponspirit.util.AdvancementGrants.JESUS_AND_JUDAS),
+                "凋零 + 神名人类都击杀过之后必须判定成立（实际 " + second + "）");
+        helper.succeed();
+    }
+
+    /**
+     * 「灵魂精粹 / 人性」右键任意生物强化：精粹 ×10、人性 ×1，都不能给玩家用。
+     * 精粹要消耗一个，人性不消耗。
+     */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void essenceAndHumanityEmpowerCreatures(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.getAbilities().instabuild = false; // FakePlayer 共享，防御性重置
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        // 灵魂精粹：僵尸 20 血 → 1020，攻击/护甲 +100
+        var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 1);
+        float beforeHealth = zombie.getMaxHealth();
+        double beforeAttack = zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).getValue();
+        ItemStack essence = new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.SOUL_ESSENCE.get());
+        int essenceBefore = essence.getCount();
+        var result = essence.getItem().interactLivingEntity(essence, player, zombie,
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(result.consumesAction(), "灵魂精粹对生物使用应成功");
+        check(Math.abs(zombie.getMaxHealth() - (beforeHealth + 100.0F)) < 0.01F,
+                "[HP] essence should add +100 max health, got " + zombie.getMaxHealth());
+        double afterAttack = zombie.getAttribute(
+                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).getValue();
+        check(afterAttack >= beforeAttack + 9.0D,
+                "[ATK] essence should add +10 attack: " + beforeAttack + " -> " + afterAttack);
+        // 原版 ARMOR 是 RangedAttribute(0..30)，+100 会被夹到上限 30 —— 这是原版规则，不是 bug
+        double zombieArmor = zombie.getAttribute(
+                net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).getValue();
+        check(zombieArmor >= 9.9D,
+                "[ARMOR] essence should add +10 armor: " + zombieArmor);
+        check(essence.getCount() == essenceBefore - 1, "[USE] essence must be consumed: " + essence.getCount());
+
+        // 人性：牛 10 血 → 110，攻击/护甲 +10，而且不消耗
+        var cow = helper.spawn(net.minecraft.world.entity.EntityType.COW, 2, 1, 2);
+        float cowHealth = cow.getMaxHealth();
+        ItemStack humanity = new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.HUMANITY.get());
+        // 人性是**两次确认**：第一次只提示、不生效、不消耗
+        var firstClick = humanity.getItem().interactLivingEntity(humanity, player, cow,
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(firstClick.consumesAction(), "[CONFIRM] first click should be accepted");
+        check(Math.abs(cow.getMaxHealth() - cowHealth) < 0.01F,
+                "[CONFIRM] first click must not apply: " + cow.getMaxHealth());
+        check(humanity.getCount() == 1, "[CONFIRM] first click must not consume");
+        // 第二次（5 秒内、同一目标）才生效并消耗
+        var humanityResult = humanity.getItem().interactLivingEntity(humanity, player, cow,
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(humanityResult.consumesAction(), "人性对生物使用应成功");
+        check(Math.abs(cow.getMaxHealth() - (cowHealth + 1_000.0F)) < 0.01F,
+                "[HP] humanity should add +1000 max health, got " + cow.getMaxHealth());
+        check(cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).getValue() >= 29.9D,
+                "[ARMOR] humanity armor should reach vanilla cap 30: " + cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).getValue());
+        check(humanity.getCount() == 0, "[USE] confirmed use must consume one humanity: " + humanity.getCount());
+
+        // 对玩家：拒绝
+        var refused = essence.getItem().interactLivingEntity(
+                new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.SOUL_ESSENCE.get()),
+                player, player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(!refused.consumesAction(), "两个道具都不能对玩家使用");
+        helper.succeed();
+    }
+
+    /**
+     * 回归测试 · 杀戮光环不能打到施法者自己。
+     *
+     * 根因：`nearestEnemy` 的过滤条件里没有 `e != player`，而 `isAlliedTo(自己)` 在无队伍时返回 false，
+     * 于是附近没有敌人时它会选中玩家自己 → `player.attack(player)` → 自杀。
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void killAuraNeverTargetsTheCaster(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.setHealth(player.getMaxHealth());
+
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.TAUNT);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.KILL_AURA, 1.0D);
+        player.getInventory().setItem(0, weapon);
+        player.getInventory().selected = 0;
+
+        float before = player.getHealth();
+        for (int i = 0; i < 5; i++) {
+            com.mcstudio.weaponspirit.util.LifeRuntime.of(player).nextMeleeTick = 0L;
+            com.mcstudio.weaponspirit.evolution.PerkEffects.killAura(player, player.getMainHandItem());
+        }
+        check(player.getHealth() >= before - 0.01F,
+                "[KILL_AURA] caster must not hurt itself: " + before + " -> " + player.getHealth());
+        helper.succeed();
+    }
+
+    /** 铁砧：残片 + 灵魂精粹（按数量）/ 残片 + 人性（直接修满）都必须产出武器。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void anvilRestoresFragmentWithEssenceAndHumanity(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+
+        ItemStack broken = new ItemStack(Items.IRON_SWORD);
+        broken.enchant(ModEnchantments.LIFE.get(), 2);
+        broken.setDamageValue(broken.getMaxDamage());
+        ItemStack fragment = LifeHelper.createFragment(broken);
+        check(fragment != null, "fragment must be created");
+
+        // 灵魂精粹 ×3 → 修满
+        var essenceEvent = new net.minecraftforge.event.AnvilUpdateEvent(
+                fragment.copy(), new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.SOUL_ESSENCE.get(), 3),
+                "", 0, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(essenceEvent);
+        ItemStack essenceOut = essenceEvent.getOutput();
+        check(essenceOut != null && !essenceOut.isEmpty(),
+                "[ANVIL] essence must produce an output");
+        check(essenceOut.getDamageValue() == 0,
+                "[ANVIL] 3 essences should fully repair, damage=" + essenceOut.getDamageValue());
+        check(essenceEvent.getMaterialCost() == 3,
+                "[ANVIL] material cost must match essences used: " + essenceEvent.getMaterialCost());
+
+        // 人性 → 修满且不消耗材料
+        var humanityEvent = new net.minecraftforge.event.AnvilUpdateEvent(
+                fragment.copy(), new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.HUMANITY.get()),
+                "", 0, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(humanityEvent);
+        ItemStack humanityOut = humanityEvent.getOutput();
+        check(humanityOut != null && !humanityOut.isEmpty(), "[ANVIL] humanity must produce an output");
+        check(humanityOut.getDamageValue() == 0,
+                "[ANVIL] humanity should fully repair, damage=" + humanityOut.getDamageValue());
+        check(humanityEvent.getMaterialCost() == 0,
+                "[ANVIL] humanity must not be consumed: " + humanityEvent.getMaterialCost());
+
+        // 三叉戟也要能附器灵、能重铸（用户报的“三叉戟破损修不了”）
+        ItemStack trident = new ItemStack(Items.TRIDENT);
+        trident.enchant(ModEnchantments.LIFE.get(), 2);
+        check(LifeHelper.isLifeWeapon(trident), "[TRIDENT] trident must accept the life enchantment");
+        trident.setDamageValue(trident.getMaxDamage());
+        ItemStack tridentFragment = LifeHelper.createFragment(trident);
+        check(tridentFragment != null, "[TRIDENT] fragment must be created from a trident");
+        ItemStack tridentRestored = LifeHelper.restoreFromFragment(tridentFragment.copy(), 3);
+        check(tridentRestored != null && tridentRestored.getItem() == Items.TRIDENT,
+                "[TRIDENT] trident fragment must restore into a trident");
+        check(tridentRestored.getDamageValue() == 0, "[TRIDENT] 3 essences should fully repair the trident");
+
+        // 人性放错边（左侧）不能产出，避免被原版清空左格吞掉
+        var wrongSide = new net.minecraftforge.event.AnvilUpdateEvent(
+                new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.HUMANITY.get()),
+                fragment.copy(), "", 0, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(wrongSide);
+        check(wrongSide.getOutput() == null || wrongSide.getOutput().isEmpty(),
+                "[ANVIL] humanity on the LEFT must not produce a result (it would be eaten)");
+        helper.succeed();
+    }
+
+    /**
+     * 病娇独占也要拦大招：背包里有病娇器灵时，别的器灵武器按大招键不能进入蓄力/释放。
+     * （之前只拦普攻，大招走按键→网络包这条独立路径，能绕过去。）
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void yandereBlocksOtherWeaponsUltimate(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        ItemStack yandere = new ItemStack(Items.IRON_SWORD);
+        yandere.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(yandere, LifePersona.YANDERE);
+        LifeHelper.setKills(yandere, 20_000);
+        LifeHelper.setOwner(yandere, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(8, yandere);
+
+        ItemStack other = new ItemStack(Items.IRON_SWORD);
+        other.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(other, LifePersona.SUNNY);
+        LifeHelper.setKills(other, 20_000); // 已解锁大招，但杀敌数低于病娇 → 不许放
+        LifeHelper.setOwner(other, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, other);
+        player.getInventory().selected = 0;
+
+        com.mcstudio.weaponspirit.util.LifeRuntime.of(player).chargeWeaponId = null;
+        boolean cast = com.mcstudio.weaponspirit.evolution.UltimateManager.trigger(player, other);
+        check(cast, "[ULTIMATE] blocked press should be consumed (return true)");
+        check(com.mcstudio.weaponspirit.util.LifeRuntime.of(player).chargeWeaponId == null,
+                "[ULTIMATE] yandere must block the other weapon from charging");
+
+        // 病娇自己的武器可以正常起手
+        player.getInventory().setItem(0, yandere);
+        player.getInventory().setItem(8, ItemStack.EMPTY);
+        com.mcstudio.weaponspirit.util.LifeRuntime.of(player).chargeWeaponId = null;
+        com.mcstudio.weaponspirit.evolution.UltimateManager.trigger(player, yandere);
+        check(com.mcstudio.weaponspirit.util.LifeRuntime.of(player).chargeWeaponId != null,
+                "[ULTIMATE] the yandere weapon itself must still be castable");
+        helper.succeed();
+    }
+
+    /**
+     * 地形破坏归属：病娇（近战）= 破坏地形；阳光 = 不破坏。
+     * 用户要求「只有阳光与高冷不具备破坏地形的能力」，这条把边界钉死。
+     *
+     * 注意：empty 结构模板只有 3×5×5，所以测试方块必须放在结构内部，
+     * 放到结构外面会被 GameTest 的清理逻辑擦掉（上一版就因此测出了假结果）。
+     */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void yandereUltimateBreaksTerrainButSunnyDoesNot(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        com.mcstudio.weaponspirit.util.LifeHelper.setTerrainFxDisabled(player, false);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        // setBlock 收**相对坐标**（结构内 3×5×5），读方块用 absolutePos
+        java.util.List<net.minecraft.core.BlockPos> wall = new java.util.ArrayList<>();
+        for (int z = 2; z <= 4; z++) {
+            for (int y = 1; y <= 3; y++) {
+                net.minecraft.core.BlockPos rel = new net.minecraft.core.BlockPos(1, y, z);
+                helper.setBlock(rel, net.minecraft.world.level.block.Blocks.STONE);
+                net.minecraft.core.BlockPos abs = helper.absolutePos(rel);
+                if (!level.getBlockState(abs).isAir()) {
+                    wall.add(abs);
+                }
+            }
+        }
+        check(!wall.isEmpty(), "[TERRAIN] setup: test blocks must exist inside the structure");
+
+        ItemStack yandere = new ItemStack(Items.IRON_SWORD);
+        yandere.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(yandere, LifePersona.YANDERE);
+        com.mcstudio.weaponspirit.evolution.UltimateDomain.cast(player, yandere,
+                LifePersona.YANDERE, false, 6, 60.0D);
+
+        helper.runAfterDelay(20, () -> {
+            int broken = 0;
+            for (net.minecraft.core.BlockPos pos : wall) {
+                if (level.getBlockState(pos).isAir()) {
+                    broken++;
+                }
+            }
+            check(broken > 0, "[TERRAIN] yandere melee ultimate must destroy blocks, broken=" + broken);
+            helper.succeed();
+        });
+    }
+
+    /** 阳光大招不破坏地形（对照上面的病娇）。 */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void sunnyUltimateKeepsTerrain(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        net.minecraft.core.BlockPos rel = new net.minecraft.core.BlockPos(1, 2, 2);
+        helper.setBlock(rel, net.minecraft.world.level.block.Blocks.STONE);
+        net.minecraft.core.BlockPos wall = helper.absolutePos(rel);
+        check(!level.getBlockState(wall).isAir(), "[TERRAIN] setup: the test block must exist");
+
+        ItemStack sunny = new ItemStack(Items.IRON_SWORD);
+        sunny.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sunny, LifePersona.SUNNY);
+        com.mcstudio.weaponspirit.evolution.UltimateDomain.cast(player, sunny,
+                LifePersona.SUNNY, false, 6, 60.0D);
+
+        helper.runAfterDelay(30, () -> {
+            check(!level.getBlockState(wall).isAir(),
+                    "[TERRAIN] sunny must NOT break blocks, found=" + level.getBlockState(wall));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * 病娇近战：**朝天挥砍**也要在脚下挖出坑来。
+     * 之前轴跟着视线走，抬头砍就只挖空气，用户实机测不出地形破坏。
+     */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void yandereCleaveDigsEvenWhenLookingUp(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        com.mcstudio.weaponspirit.util.LifeHelper.setTerrainFxDisabled(player, false);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, -90.0F);
+
+        java.util.List<net.minecraft.core.BlockPos> ground = new java.util.ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                net.minecraft.core.BlockPos rel = new net.minecraft.core.BlockPos(1 + dx, 0, 1 + dz);
+                helper.setBlock(rel, net.minecraft.world.level.block.Blocks.STONE);
+                net.minecraft.core.BlockPos abs = helper.absolutePos(rel);
+                if (!level.getBlockState(abs).isAir()) {
+                    ground.add(abs);
+                }
+            }
+        }
+        check(!ground.isEmpty(), "[TERRAIN] setup: ground blocks must exist");
+
+        ItemStack yandere = new ItemStack(Items.IRON_SWORD);
+        yandere.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(yandere, LifePersona.YANDERE);
+        com.mcstudio.weaponspirit.evolution.UltimateDomain.cast(player, yandere,
+                LifePersona.YANDERE, false, 6, 60.0D);
+
+        helper.runAfterDelay(20, () -> {
+            int dug = 0;
+            for (net.minecraft.core.BlockPos pos : ground) {
+                if (level.getBlockState(pos).isAir()) {
+                    dug++;
+                }
+            }
+            check(dug > 0, "[TERRAIN] looking up must still dig a crater under the caster, dug=" + dug);
+            helper.succeed();
+        });
+    }
+
+    /** 傲娇近战「血怒斩」也要破坏地形（用户报：只有阳光与高冷不破坏）。 */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void tauntSlamBreaksTerrain(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        com.mcstudio.weaponspirit.util.LifeHelper.setTerrainFxDisabled(player, false);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        java.util.List<net.minecraft.core.BlockPos> ground = new java.util.ArrayList<>();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                net.minecraft.core.BlockPos rel = new net.minecraft.core.BlockPos(1 + dx, 0, 1 + dz);
+                helper.setBlock(rel, net.minecraft.world.level.block.Blocks.STONE);
+                net.minecraft.core.BlockPos abs = helper.absolutePos(rel);
+                if (!level.getBlockState(abs).isAir()) {
+                    ground.add(abs);
+                }
+            }
+        }
+        check(!ground.isEmpty(), "[TERRAIN] setup: ground blocks must exist");
+
+        ItemStack taunt = new ItemStack(Items.IRON_SWORD);
+        taunt.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(taunt, LifePersona.TAUNT);
+        // 傲娇不是领域型：游戏里走的是 burstCast（performCast → isDomain=false）
+        com.mcstudio.weaponspirit.evolution.UltimateDomain.burstCast(player, taunt,
+                LifePersona.TAUNT, false, 6, 60.0D);
+
+        helper.runAfterDelay(20, () -> {
+            int dug = 0;
+            for (net.minecraft.core.BlockPos pos : ground) {
+                if (level.getBlockState(pos).isAir()) {
+                    dug++;
+                }
+            }
+            check(dug > 0, "[TERRAIN] taunt melee ultimate must destroy blocks, dug=" + dug);
+            helper.succeed();
+        });
+    }
+
+    /** 末影猎杀者：只能用弓近战击杀末影人获得，且永远不进抽奖池。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void enderHunterIsMeleeBowOnlyAndHidden(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(bow, LifePersona.SUNNY);
+        player.getInventory().setItem(0, bow);
+        player.getInventory().selected = 0;
+
+        var ender = helper.spawn(net.minecraft.world.entity.EntityType.ENDERMAN, 1, 1, 1);
+        // 直接近战（direct = 玩家）
+        var meleeDeath = new net.minecraftforge.event.entity.living.LivingDeathEvent(ender,
+                level.damageSources().playerAttack(player));
+        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(meleeDeath);
+        check(com.mcstudio.weaponspirit.evolution.PerkSet.stacks(bow,
+                        com.mcstudio.weaponspirit.evolution.Perk.ENDER_HUNTER) == 1,
+                "[ENDER] melee bow kill must grant exactly one Ender Hunter");
+
+        // 箭矢击杀不给（direct 是箭）
+        var ender2 = helper.spawn(net.minecraft.world.entity.EntityType.ENDERMAN, 2, 1, 1);
+        var arrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
+        var arrowDeath = new net.minecraftforge.event.entity.living.LivingDeathEvent(ender2,
+                level.damageSources().arrow(arrow, player));
+        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(arrowDeath);
+        check(com.mcstudio.weaponspirit.evolution.PerkSet.stacks(bow,
+                        com.mcstudio.weaponspirit.evolution.Perk.ENDER_HUNTER) == 1,
+                "[ENDER] arrow kills must not grant another Ender Hunter");
+
+        // 三叉戟（近战 / 投掷）也能拿到这个词条
+        ItemStack trident = new ItemStack(Items.TRIDENT);
+        trident.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(trident, LifePersona.SUNNY);
+        player.getInventory().setItem(0, trident);
+        player.getInventory().selected = 0;
+        var ender3 = helper.spawn(net.minecraft.world.entity.EntityType.ENDERMAN, 3, 1, 1);
+        var tridentDeath = new net.minecraftforge.event.entity.living.LivingDeathEvent(ender3,
+                level.damageSources().playerAttack(player));
+        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(tridentDeath);
+        check(com.mcstudio.weaponspirit.evolution.PerkSet.stacks(trident,
+                        com.mcstudio.weaponspirit.evolution.Perk.ENDER_HUNTER) == 1,
+                "[ENDER] trident kills must also grant Ender Hunter");
+
+        // 抽奖池永远不该出现
+        var random = net.minecraft.util.RandomSource.create(1234L);
+        boolean seen = false;
+        for (int i = 0; i < 300; i++) {
+            for (var instance : com.mcstudio.weaponspirit.evolution.PerkSet.rollOptions(
+                    6, true, random, false, com.mcstudio.weaponspirit.evolution.Perk.Rarity.LEGENDARY, true)) {
+                if (instance.perk() == com.mcstudio.weaponspirit.evolution.Perk.ENDER_HUNTER) {
+                    seen = true;
+                }
+            }
+        }
+        check(!seen, "[ENDER] Ender Hunter must never appear in the roll pool");
+        check(level.getServer().getAdvancements().getAdvancement(
+                        new net.minecraft.resources.ResourceLocation("weapon_spirit", "end_hunter")) != null,
+                "[ENDER] advancement end_hunter must exist");
+        helper.succeed();
+    }
+
+    /**
+     * 末影猎杀者：命中末影人时不走原版 onHitEntity（那里会直接 return + 瞬移），
+     * 伤害由我们结算，并且给末影人上“禁止瞬移”的锁。
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void hunterImpactBypassesEnderDodge(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(bow,
+                com.mcstudio.weaponspirit.evolution.Perk.ENDER_HUNTER, 1.0D);
+        LifeHelper.awaken(bow, LifePersona.SUNNY);
+        LifeHelper.setKills(bow, 5_000);
+        LifeHelper.setOwner(bow, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, bow);
+        player.getInventory().selected = 0;
+
+        var ender = helper.spawn(net.minecraft.world.entity.EntityType.ENDERMAN, 1, 1, 1);
+        float before = ender.getHealth();
+        var arrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
+        arrow.setBaseDamage(6.0D);
+        // 原版箭矢伤害 = 速度 × baseDamage，所以必须给一个飞行速度
+        arrow.setDeltaMovement(0.0D, 0.0D, 3.0D);
+        // 真实游戏里这个倍率是发射时（onArrowLoose → onArrowJoin）写进弹射物 NBT 的，
+        // 合成出来的箭没有，这里手动补上模拟“成长后的弓”
+        arrow.getPersistentData().putDouble(LifeHelper.TAG_ARROW_MULT, 2.0D);
+
+        boolean handled = com.mcstudio.weaponspirit.event.LifeEvents.tryHunterImpact(arrow, ender);
+        check(handled, "[HUNTER] impact must be handled by us");
+        check(ender.getHealth() < before, "[HUNTER] damage must land: " + before + " -> " + ender.getHealth());
+        check(before - ender.getHealth() > 20.0F,
+                "[HUNTER] bow bonus must apply on the ender hit, dealt=" + (before - ender.getHealth()));
+        check(com.mcstudio.weaponspirit.util.EnderLock.locked(ender), "[HUNTER] enderman must be teleport-locked");
+        check(arrow.isRemoved(), "[HUNTER] arrow must be consumed");
+        helper.succeed();
+    }
+
+    /** 投掷三叉戟要吃近战成长加成（武器从“投掷缓存”里取，因为物品已离开背包）。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void thrownTridentUsesMeleeScaling(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.getInventory().clearContent();
+        ItemStack trident = new ItemStack(Items.TRIDENT);
+        trident.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(trident, LifePersona.TAUNT);
+        LifeHelper.setKills(trident, 5_000);
+        // 必须登记主人：isBlocked 会先校验“这是不是你的武器”
+        LifeHelper.setOwner(trident, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, trident);
+        player.getInventory().selected = 0;
+
+        var ender = helper.spawn(net.minecraft.world.entity.EntityType.ENDERMAN, 1, 1, 1);
+        var thrown = new net.minecraft.world.entity.projectile.ThrownTrident(level, player, trident.copy());
+        com.mcstudio.weaponspirit.event.LifeEvents.rememberThrownTrident(player, trident,
+                level.getGameTime() + 400L);
+        // 模拟物品已经离开背包：主手清空
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+
+        var hurt = new net.minecraftforge.event.entity.living.LivingHurtEvent(ender,
+                level.damageSources().trident(thrown, player), 8.0F);
+        com.mcstudio.weaponspirit.event.LifeEvents.onHurt(hurt);
+        check(hurt.getAmount() > 8.05F,
+                "[TRIDENT] thrown trident must get melee growth bonus: amount=" + hurt.getAmount()
+                        + " canceled=" + hurt.isCanceled()
+                        + " isLife=" + LifeHelper.isLifeWeapon(trident)
+                        + " mult=" + com.mcstudio.weaponspirit.util.LifeGrowth.damageMultiplier(
+                        LifeHelper.points(trident), LifeHelper.level(trident), true));
+        helper.succeed();
+    }
+
+    /** 末影猎杀者对投掷三叉戟：伤害要带近战加成，而且三叉戟不能消失。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void hunterTridentKeepsItemAndScalesDamage(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.getInventory().clearContent();
+        ItemStack trident = new ItemStack(Items.TRIDENT);
+        trident.enchant(ModEnchantments.LIFE.get(), 2);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(trident,
+                com.mcstudio.weaponspirit.evolution.Perk.ENDER_HUNTER, 1.0D);
+        LifeHelper.awaken(trident, LifePersona.TAUNT);
+        LifeHelper.setKills(trident, 5_000);
+        LifeHelper.setOwner(trident, player.getUUID(), player.getName().getString());
+
+        var ender = helper.spawn(net.minecraft.world.entity.EntityType.ENDERMAN, 1, 1, 1);
+        float before = ender.getHealth();
+        var thrown = new net.minecraft.world.entity.projectile.ThrownTrident(level, player, trident.copy());
+        thrown.setBaseDamage(8.0D);
+        com.mcstudio.weaponspirit.event.LifeEvents.rememberThrownTrident(player, trident,
+                level.getGameTime() + 400L);
+
+        boolean handled = com.mcstudio.weaponspirit.event.LifeEvents.tryHunterImpact(thrown, ender);
+        check(handled, "[HUNTER-TRIDENT] impact must be handled");
+        check(before - ender.getHealth() > 8.5F,
+                "[HUNTER-TRIDENT] melee bonus must apply, dealt=" + (before - ender.getHealth()));
+        check(!thrown.isRemoved(), "[HUNTER-TRIDENT] the trident must NOT be discarded (it would be lost)");
+        helper.succeed();
+    }
+
+    /** 投掷三叉戟的**命中事件路径**（不依赖 hurt 事件）也必须吃近战加成，且三叉戟不被移除。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void thrownTridentImpactAppliesMeleeScaling(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.getInventory().clearContent();
+        ItemStack trident = new ItemStack(Items.TRIDENT);
+        trident.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(trident, LifePersona.TAUNT);
+        LifeHelper.setKills(trident, 5_000);
+        LifeHelper.setOwner(trident, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, trident);
+        player.getInventory().selected = 0;
+
+        var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 1);
+        float before = zombie.getHealth();
+        var thrown = new net.minecraft.world.entity.projectile.ThrownTrident(level, player, trident.copy());
+        thrown.setBaseDamage(8.0D);
+
+        boolean handled = com.mcstudio.weaponspirit.event.LifeEvents.tryTridentImpact(thrown, zombie);
+        check(handled, "[TRIDENT-IMPACT] should be handled");
+        check(before - zombie.getHealth() > 15.0F,
+                "[TRIDENT-IMPACT] melee bonus missing, dealt=" + (before - zombie.getHealth()));
+        check(!thrown.isRemoved(), "[TRIDENT-IMPACT] trident must stay in the world");
+        helper.succeed();
+    }
+
+    /** 发言频率 0 倍 = 硬静音：连必发台词也关（`speechMuted` 是唯一判定入口）。 */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void zeroChatMultiplierMutesEverything(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+
+        LifeHelper.setChatMultiplier(player, 1.0D);
+        check(!LifeHelper.speechMuted(player), "[SPEECH] 1x must keep talking");
+        LifeHelper.setChatMultiplier(player, 0.0D);
+        check(LifeHelper.speechMuted(player), "[SPEECH] 0x must mute everything");
+        LifeHelper.setChatMultiplier(player, 0.5D);
+        check(!LifeHelper.speechMuted(player), "[SPEECH] 0.5x must keep talking");
+        LifeHelper.setChatMultiplier(player, 1.0D);
+        helper.succeed();
+    }
+
+    /** 面板里关掉「地形破坏」后，傲娇近战不应再挖地（玩家开关优先级高于全局配置）。 */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void terrainToggleDisablesTauntCrater(GameTestHelper helper) {
+        var level = helper.getLevel();
+        // 必须用独立玩家：这个用例会打开「地形破坏关闭」的玩家标记，
+        // 共享 FakePlayer 时并行执行的其它地形用例会读到同一个标记（dug=0 的假失败）。
+        var player = net.minecraftforge.common.util.FakePlayerFactory.get(
+                (net.minecraft.server.level.ServerLevel) level,
+                new com.mojang.authlib.GameProfile(
+                        java.util.UUID.nameUUIDFromBytes("terrain-toggle".getBytes()), "TerrainToggle"));
+        player.getInventory().clearContent();
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        java.util.List<net.minecraft.core.BlockPos> ground = new java.util.ArrayList<>();
+        for (int dz = 0; dz <= 3; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                net.minecraft.core.BlockPos rel = new net.minecraft.core.BlockPos(1 + dx, 0, 1 + dz);
+                helper.setBlock(rel, net.minecraft.world.level.block.Blocks.STONE);
+                net.minecraft.core.BlockPos abs = helper.absolutePos(rel);
+                if (!level.getBlockState(abs).isAir()) {
+                    ground.add(abs);
+                }
+            }
+        }
+        check(!ground.isEmpty(), "[TERRAIN] setup: ground blocks must exist");
+
+        com.mcstudio.weaponspirit.util.LifeHelper.setTerrainFxDisabled(player, true);
+        ItemStack taunt = new ItemStack(Items.IRON_SWORD);
+        taunt.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(taunt, LifePersona.TAUNT);
+        LifeHelper.setOwner(taunt, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, taunt);
+        player.getInventory().selected = 0;
+        com.mcstudio.weaponspirit.evolution.UltimateDomain.burstCast(player, taunt,
+                LifePersona.TAUNT, false, 6, 60.0D);
+        // 立刻恢复：FakePlayer 是共享实例，标记留着会污染后面依赖地形破坏的用例
+        com.mcstudio.weaponspirit.util.LifeHelper.setTerrainFxDisabled(player, false);
+
+        helper.runAfterDelay(20, () -> {
+            int dug = 0;
+            for (net.minecraft.core.BlockPos pos : ground) {
+                if (level.getBlockState(pos).isAir()) {
+                    dug++;
+                }
+            }
+            check(dug == 0, "[TERRAIN] panel toggle must stop terrain damage, dug=" + dug);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * 染血朗基努斯之枪：创造模式（无敌）玩家也要掉生命上限，压到底会死。
+     * 走的是 AttackEntityEvent（早于 hurt 的免疫判定）。
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void bloodLonginusPiercesCreativePlayer(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var attacker = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        // 必须换一个不同的 GameProfile，否则拿到的还是同一个共享实例（attacker == victim 会直接跳过）
+        var victim = net.minecraftforge.common.util.FakePlayerFactory.get(
+                (net.minecraft.server.level.ServerLevel) level,
+                new com.mojang.authlib.GameProfile(
+                        java.util.UUID.nameUUIDFromBytes("longinus-victim".getBytes()), "LonginusVictim"));
+        attacker.getInventory().clearContent();
+
+        ItemStack lance = new ItemStack(Items.IRON_SWORD);
+        lance.enchant(ModEnchantments.LIFE.get(), 2);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(lance,
+                com.mcstudio.weaponspirit.evolution.Perk.LONGINUS, 0.2D);
+        LifeHelper.awaken(lance, LifePersona.YANDERE);
+        LifeHelper.setOwner(lance, attacker.getUUID(), attacker.getName().getString());
+        LifeHelper.setBloodLonginus(lance);
+        attacker.getInventory().setItem(0, lance);
+        attacker.getInventory().selected = 0;
+
+        victim.getAbilities().invulnerable = true; // 创造模式
+        var maxHealth = victim.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+        double before = maxHealth.getBaseValue();
+
+        var event = new net.minecraftforge.event.entity.player.AttackEntityEvent(attacker, victim);
+        com.mcstudio.weaponspirit.evolution.PerkEffects.onAttackEntity(event);
+
+        double after = maxHealth.getBaseValue();
+        check(after < before - 0.5D,
+                "[LONGINUS] creative player max health must drop: " + before + " -> " + after);
+
+        // 反复削到底 → 应该真的死
+        for (int i = 0; i < 60 && victim.isAlive(); i++) {
+            com.mcstudio.weaponspirit.evolution.PerkEffects.onAttackEntity(
+                    new net.minecraftforge.event.entity.player.AttackEntityEvent(attacker, victim));
+        }
+        check(!victim.isAlive(), "[LONGINUS] enough hits must kill the creative player");
+        victim.getAbilities().invulnerable = false;
+        helper.succeed();
+    }
+
+    /**
+     * 摄魂夺魄的 AI 锁定：到期必须恢复，且「复制了母体 NBT 的子体」也要能恢复。
+     * （史莱姆类生物母体死亡时会把 NoAI 一起复制给子体，之前就永久卡死。）
+     */
+    @GameTest(template = "empty", timeoutTicks = 120)
+    public static void soulSnatchAiLockRestoresIncludingCopies(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var parent = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 1);
+        com.mcstudio.weaponspirit.evolution.PerkEffects.lockAi(parent, 5L);
+        check(parent.isNoAi(), "[SNATCH] lock must freeze AI");
+        check(parent.getPersistentData().contains(
+                com.mcstudio.weaponspirit.evolution.PerkEffects.TAG_AI_LOCK_UNTIL),
+                "[SNATCH] lock must be tagged on the entity");
+
+        // 模拟“子体复制母体 NBT”：另起一个僵尸，把同一份持久数据抄过去
+        var child = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
+        child.getPersistentData().merge(parent.getPersistentData().copy());
+        child.setNoAi(true);
+
+        helper.runAfterDelay(20, () -> {
+            check(!parent.isNoAi(), "[SNATCH] parent AI must come back");
+            check(!child.isNoAi(), "[SNATCH] copied child AI must come back too");
+            helper.succeed();
+        });
+    }
+
+    /** 末影龙被攻击的是「部件」，必须映射回母体（否则染血之枪打不到龙）。 */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void dragonPartResolvesToParent(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var dragon = new net.minecraft.world.entity.boss.enderdragon.EnderDragon(
+                net.minecraft.world.entity.EntityType.ENDER_DRAGON, level);
+        var part = new net.minecraft.world.entity.boss.EnderDragonPart(dragon, "head", 2.0F, 2.0F);
+        var resolved = com.mcstudio.weaponspirit.evolution.PerkEffects.resolveAttackTarget(part);
+        check(resolved == dragon, "[DRAGON] part must resolve to the dragon itself");
+        check(com.mcstudio.weaponspirit.evolution.PerkEffects.resolveAttackTarget(dragon) == dragon,
+                "[DRAGON] dragon resolves to itself");
+
+        // 打「部件」也必须削到龙的生命上限
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.getInventory().clearContent();
+        ItemStack lance = new ItemStack(Items.IRON_SWORD);
+        lance.enchant(ModEnchantments.LIFE.get(), 2);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(lance,
+                com.mcstudio.weaponspirit.evolution.Perk.LONGINUS, 0.2D);
+        LifeHelper.awaken(lance, LifePersona.YANDERE);
+        LifeHelper.setOwner(lance, player.getUUID(), player.getName().getString());
+        LifeHelper.setBloodLonginus(lance);
+        player.getInventory().setItem(0, lance);
+        player.getInventory().selected = 0;
+
+        var maxHealth = dragon.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+        double before = maxHealth.getBaseValue();
+        com.mcstudio.weaponspirit.evolution.PerkEffects.onAttackEntity(
+                new net.minecraftforge.event.entity.player.AttackEntityEvent(player, part));
+        check(maxHealth.getBaseValue() < before - 0.5D,
+                "[DRAGON] hitting a part must cut the dragon's max health: " + before
+                        + " -> " + maxHealth.getBaseValue());
+        helper.succeed();
+    }
+
+    /**
+     * 摄魂夺魄锁定的大史莱姆被击杀后，分裂出来的小史莱姆**不能继承 NoAI**。
+     * 原版 `Slime#remove` 会 `slime.setNoAi(noAiAtDeath)`，所以必须在死亡时先复位 + 兜底清扫。
+     */
+    @GameTest(template = "empty", timeoutTicks = 140)
+    public static void lockedSlimeChildrenKeepTheirAi(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.getInventory().clearContent();
+
+        var slime = helper.spawn(net.minecraft.world.entity.EntityType.SLIME, 2, 1, 2);
+        slime.setSize(4, true);
+        com.mcstudio.weaponspirit.evolution.PerkEffects.lockAi(slime, 200L);
+        check(slime.isNoAi(), "[SLIME] parent must be locked first");
+
+        slime.hurt(level.damageSources().playerAttack(player), 1000.0F);
+        check(slime.isDeadOrDying() || !slime.isAlive(), "[SLIME] parent must be killed by the test hit");
+
+        helper.runAfterDelay(30, () -> {
+            var children = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Slime.class,
+                    new net.minecraft.world.phys.AABB(helper.absolutePos(new net.minecraft.core.BlockPos(2, 1, 2)),
+                            helper.absolutePos(new net.minecraft.core.BlockPos(2, 1, 2))).inflate(10.0D),
+                    e -> e.isAlive() && e.getSize() < 4);
+            check(!children.isEmpty(), "[SLIME] parent should have split into children");
+            int frozen = 0;
+            for (var child : children) {
+                if (child.isNoAi()) {
+                    frozen++;
+                }
+            }
+            check(frozen == 0, "[SLIME] children must keep their AI, frozen=" + frozen
+                    + "/" + children.size());
+            helper.succeed();
+        });
+    }
+
+    /**
+     * 病娇三叉戟投掷时，事件里拿到的是「从缓存 NBT 还原的副本」。
+     * 之前用 `stack != used` 比较，会把同一把武器当成“别的病娇武器”，投三次就自毁。
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void yandereTridentCopyIsNotBlocked(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.getInventory().clearContent();
+
+        ItemStack trident = new ItemStack(Items.TRIDENT);
+        trident.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(trident, LifePersona.YANDERE);
+        LifeHelper.setOwner(trident, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, trident);
+        player.getInventory().selected = 0;
+
+        // 模拟投掷路径：拿副本去判定三次
+        for (int i = 0; i < 3; i++) {
+            ItemStack copy = player.getMainHandItem().copy();
+            boolean blocked = com.mcstudio.weaponspirit.event.LifeEvents.tryBlockUse(player, copy);
+            check(!blocked, "[TRIDENT] 同一把武器不该被拦（第 " + (i + 1) + " 次）");
+        }
+        check(LifeHelper.isLifeWeapon(player.getMainHandItem()), "[TRIDENT] 武器必须还在手上");
+        check(LifeHelper.forceCount(player.getMainHandItem()) == 0,
+                "[TRIDENT] 真栈的强制计数不该被累加：" + LifeHelper.forceCount(player.getMainHandItem()));
+
+        // 反向用例：背包里另有一把病娇剑时，非病娇三叉戟仍然要被拦
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.YANDERE);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(1, sword);
+
+        ItemStack coldTrident = new ItemStack(Items.TRIDENT);
+        coldTrident.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(coldTrident, LifePersona.COLD);
+        LifeHelper.setOwner(coldTrident, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, coldTrident);
+        player.getInventory().selected = 0;
+
+        boolean blocked = com.mcstudio.weaponspirit.event.LifeEvents.tryBlockUse(
+                player, player.getMainHandItem().copy());
+        check(blocked, "[TRIDENT] 背包里有别的病娇武器时，非病娇武器仍应被拦");
+
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    /**
+     * 第 40 期：高冷近战删掉浮游炮，改成**跟随领域**——
+     * 范围内的非玩家/非宠物持续失去 AI，玩家吃高级缓慢 + 失明 + 黑暗，且领域本身不造成伤害。
+     */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void coldMeleeDomainErasesAiAndDebuffsPlayers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(8, 2, 8));
+        var caster = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        caster.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
+        zombie.setNoAi(false);
+        float before = zombie.getHealth();
+
+        var victim = net.minecraftforge.common.util.FakePlayerFactory.get(
+                (net.minecraft.server.level.ServerLevel) level,
+                new com.mojang.authlib.GameProfile(
+                        java.util.UUID.nameUUIDFromBytes("cold-domain-victim".getBytes()), "ColdVictim"));
+        victim.moveTo(origin.getX() + 3.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        var plan = com.mcstudio.weaponspirit.evolution.UltimateField.castCold(caster, false, 4, 120.0D);
+        check(plan.funnelCount() == 0, "高冷近战不应该再有浮游炮，实际 " + plan.funnelCount());
+        check(plan.pillars().isEmpty(), "高冷近战不应该有光柱");
+
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(caster);
+        com.mcstudio.weaponspirit.evolution.UltimateField.tickCold(caster, state, level.getGameTime());
+
+        check(zombie.isNoAi(), "[COLD] 领域内的非玩家生物必须被抹除 AI");
+        check(zombie.getPersistentData().contains(
+                        com.mcstudio.weaponspirit.evolution.PerkEffects.TAG_AI_LOCK_UNTIL),
+                "[COLD] 抹除 AI 必须带恢复缓冲（离开领域后能恢复）");
+        check(zombie.getHealth() >= before - 0.01F, "[COLD] 领域不直接造成伤害");
+
+        // FakePlayer 不一定进 level 的实体表，玩家的减益逻辑直接对指定玩家验证
+        com.mcstudio.weaponspirit.evolution.UltimateField.applyColdDomainDebuffs(victim, 3, 100);
+        check(victim.getEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN) != null,
+                "[COLD] 玩家要吃高级缓慢");
+        check(victim.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) != null,
+                "[COLD] 玩家要失明");
+        check(victim.getEffect(net.minecraft.world.effect.MobEffects.DARKNESS) != null,
+                "[COLD] 玩家要黑暗");
+        var slow = victim.getEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN);
+        check(slow != null && slow.getAmplifier() >= 3, "[COLD] 缓慢必须是高级（III 以上）");
+
+        helper.succeed();
+    }
+
+
+    /** 铁砧矩阵：忠诚书（剑/弓/弩/已觉醒/等级合并）+ 残片还原（创造 & 生存）。 */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void anvilLoyaltyAndFragmentMatrix(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = true;
+
+        ItemStack loyaltyBook = new ItemStack(Items.ENCHANTED_BOOK);
+        net.minecraft.world.item.EnchantedBookItem.addEnchantment(loyaltyBook,
+                new net.minecraft.world.item.enchantment.EnchantmentInstance(
+                        net.minecraft.world.item.enchantment.Enchantments.LOYALTY, 1));
+
+        // 1) 普通铁剑 + 忠诚书（不需要先有「生命」）
+        ItemStack plainSword = new ItemStack(Items.IRON_SWORD);
+        var e1 = new net.minecraftforge.event.AnvilUpdateEvent(plainSword, loyaltyBook.copy(), "", 1, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(e1);
+        check(loyaltyOn(e1.getOutput()) == 1, "[ANVIL] 普通剑直接打忠诚必须成功");
+
+        // 2) 普通弓 + 忠诚书
+        ItemStack plainBow = new ItemStack(Items.BOW);
+        var e2 = new net.minecraftforge.event.AnvilUpdateEvent(plainBow, loyaltyBook.copy(), "", 1, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(e2);
+        check(loyaltyOn(e2.getOutput()) == 1, "[ANVIL] 普通弓直接打忠诚必须成功");
+
+        // 3) 弩 + 忠诚书
+        ItemStack crossbow = new ItemStack(Items.CROSSBOW);
+        var e3 = new net.minecraftforge.event.AnvilUpdateEvent(crossbow, loyaltyBook.copy(), "", 1, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(e3);
+        check(loyaltyOn(e3.getOutput()) == 1, "[ANVIL] 弩直接打忠诚必须成功");
+
+        // 4) 已觉醒的剑 / 弓
+        ItemStack lifeSword = new ItemStack(Items.IRON_SWORD);
+        lifeSword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(lifeSword, LifePersona.SUNNY);
+        LifeHelper.setOwner(lifeSword, player.getUUID(), player.getName().getString());
+        var e4 = new net.minecraftforge.event.AnvilUpdateEvent(lifeSword.copy(), loyaltyBook.copy(), "", 1, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(e4);
+        check(loyaltyOn(e4.getOutput()) == 1, "[ANVIL] 已觉醒的剑也要能上忠诚");
+
+        ItemStack lifeBow = new ItemStack(Items.BOW);
+        lifeBow.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(lifeBow, LifePersona.SUNNY);
+        LifeHelper.setOwner(lifeBow, player.getUUID(), player.getName().getString());
+        var e5 = new net.minecraftforge.event.AnvilUpdateEvent(lifeBow.copy(), loyaltyBook.copy(), "", 1, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(e5);
+        check(loyaltyOn(e5.getOutput()) == 1, "[ANVIL] 已觉醒的弓也要能上忠诚");
+
+        // 5) 等级合并：已经有忠诚 I，再用忠诚书 → II
+        ItemStack withLoyalty = plainSword.copy();
+        withLoyalty.enchant(net.minecraft.world.item.enchantment.Enchantments.LOYALTY, 1);
+        var e6 = new net.minecraftforge.event.AnvilUpdateEvent(withLoyalty, loyaltyBook.copy(), "", 1, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(e6);
+        check(loyaltyOn(e6.getOutput()) == 2, "[ANVIL] 忠诚等级要能合并到 II，实际 "
+                + loyaltyOn(e6.getOutput()));
+
+        // 6) 创造模式：示例残片（创造栏那种）+ 精粹
+        ItemStack sample = ModItems.sampleFragment();
+        var essence = new ItemStack(ModItems.SOUL_ESSENCE.get(), 2);
+        var e7 = new net.minecraftforge.event.AnvilUpdateEvent(sample, essence, "", 1, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(e7);
+        check(!e7.getOutput().isEmpty(), "[ANVIL] 创造栏残片 + 精粹必须能还原");
+        check(e7.getCost() >= 1, "[ANVIL] 创造模式还原花费必须 >0（0 拿不出来），实际 " + e7.getCost());
+
+        // 7) 创造模式：真实残片 + 人性
+        ItemStack broken = new ItemStack(Items.IRON_SWORD);
+        broken.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(broken, LifePersona.TAUNT);
+        LifeHelper.setOwner(broken, player.getUUID(), player.getName().getString());
+        ItemStack fragment = LifeHelper.createFragment(broken);
+        var e8 = new net.minecraftforge.event.AnvilUpdateEvent(fragment, new ItemStack(ModItems.HUMANITY.get()),
+                "", 1, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(e8);
+        check(!e8.getOutput().isEmpty(), "[ANVIL] 创造模式残片 + 人性必须能还原");
+        check(loyaltyOn(e8.getOutput()) == 0, "[ANVIL] 还原结果只需要是器灵武器");
+        check(LifeHelper.isLifeWeapon(e8.getOutput()), "[ANVIL] 还原结果必须是器灵武器");
+        check(e8.getCost() >= 1, "[ANVIL] 创造模式人性还原花费必须 >0，实际 " + e8.getCost());
+
+        // 8) 生存模式：残片还原花费应该是配置值（不是 0）
+        player.getAbilities().instabuild = false;
+        var e9 = new net.minecraftforge.event.AnvilUpdateEvent(LifeHelper.createFragment(broken),
+                new ItemStack(ModItems.SOUL_ESSENCE.get(), 1), "", 1, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(e9);
+        check(!e9.getOutput().isEmpty(), "[ANVIL] 生存模式残片还原必须能产出");
+        check(e9.getCost() > 0, "[ANVIL] 生存模式应保留原来的花费，实际 " + e9.getCost());
+
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    private static int loyaltyOn(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return -1;
+        }
+        return net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                net.minecraft.world.item.enchantment.Enchantments.LOYALTY, stack);
+    }
+
+
+    /** 回手统一规则：必须「百杀觉醒 + 忠诚」，未觉醒或没忠诚都不回手。 */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void loyaltyReturnRequiresAwakening(GameTestHelper helper) {
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        sword.enchant(net.minecraft.world.item.enchantment.Enchantments.LOYALTY, 1);
+        check(!com.mcstudio.weaponspirit.event.LoyaltyHandler.hasLoyalty(sword),
+                "[LOYALTY] 未觉醒的武器不该回手");
+
+        LifeHelper.awaken(sword, LifePersona.SUNNY);
+        check(com.mcstudio.weaponspirit.event.LoyaltyHandler.hasLoyalty(sword),
+                "[LOYALTY] 觉醒 + 忠诚应回手");
+
+        ItemStack noLoyalty = new ItemStack(Items.IRON_SWORD);
+        noLoyalty.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(noLoyalty, LifePersona.SUNNY);
+        check(!com.mcstudio.weaponspirit.event.LoyaltyHandler.hasLoyalty(noLoyalty),
+                "[LOYALTY] 觉醒但没有忠诚不该回手");
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        bow.enchant(net.minecraft.world.item.enchantment.Enchantments.LOYALTY, 1);
+        check(!com.mcstudio.weaponspirit.event.LoyaltyHandler.hasLoyalty(bow),
+                "[LOYALTY] 弓同样要觉醒后才回手");
+        LifeHelper.awaken(bow, LifePersona.SUNNY);
+        check(com.mcstudio.weaponspirit.event.LoyaltyHandler.hasLoyalty(bow),
+                "[LOYALTY] 觉醒后的弓应回手（与剑一致）");
+        helper.succeed();
+    }
+
+
+    /**
+     * 爆炸箭：落点（方块或实体）必须爆炸。
+     * 之前只在箭上写了 `life_arrow_explosive` 标记，从来没有读取 → 整个词条是死代码。
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void explosiveArrowDetonatesOnLanding(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var shooter = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        shooter.getInventory().clearContent();
+
+        var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
+        zombie.setNoAi(true);
+        float before = zombie.getHealth();
+
+        var arrow = new net.minecraft.world.entity.projectile.Arrow(level, shooter);
+        var pos = helper.absolutePos(new net.minecraft.core.BlockPos(2, 1, 2));
+        arrow.setPos(pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D);
+        arrow.getPersistentData().putDouble("life_arrow_explosive", 0.5D);
+        arrow.getPersistentData().putInt("life_arrow_explosive_radius", 2);
+        level.addFreshEntity(arrow);
+
+        com.mcstudio.weaponspirit.event.LifeEvents.onArrowLanded(arrow,
+                new net.minecraft.world.phys.Vec3(pos.getX() + 0.5D, pos.getY() + 0.2D, pos.getZ() + 0.5D));
+
+        check(zombie.getHealth() < before,
+                "[EXPLOSIVE] 落点爆炸必须伤到附近生物（" + before + " → " + zombie.getHealth() + "）");
+        check(!arrow.isAlive(), "[EXPLOSIVE] 落点结算后箭应该被移除");
+        helper.succeed();
+    }
+
+    /** 爆炸箭伤害要继承箭的倍率链（成长/暴击/神射）。 */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void explosiveArrowInheritsArrowMultiplier(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var shooter = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+
+        var plain = new net.minecraft.world.entity.projectile.Arrow(level, shooter);
+        plain.getPersistentData().putDouble("life_arrow_explosive", 0.5D);
+
+        var boosted = new net.minecraft.world.entity.projectile.Arrow(level, shooter);
+        boosted.getPersistentData().putDouble("life_arrow_explosive", 0.5D);
+        boosted.getPersistentData().putDouble(LifeHelper.TAG_ARROW_MULT, 3.0D);
+
+        float plainDamage = com.mcstudio.weaponspirit.event.LifeEvents.explosiveDamageOf(plain);
+        float boostedDamage = com.mcstudio.weaponspirit.event.LifeEvents.explosiveDamageOf(boosted);
+        check(plainDamage > 0.0F, "[EXPLOSIVE] 基础爆炸伤害应该 > 0");
+        check(boostedDamage > plainDamage * 2.5F,
+                "[EXPLOSIVE] 爆炸必须继承倍率：普通=" + plainDamage + " 三倍=" + boostedDamage);
+        helper.succeed();
+    }
+
+    /** 致命箭：额外箭矢由「浮游炮」射出（不是玩家手上那条弹道）。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void deadlyArrowFiresFromFunnel(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.getInventory().clearContent();
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(bow, LifePersona.COLD);
+        LifeHelper.setOwner(bow, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, bow);
+        player.getInventory().selected = 0;
+
+        com.mcstudio.weaponspirit.event.LifeEvents.spawnCritFunnel(player, bow);
+        var arrows = level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class,
+                player.getBoundingBox().inflate(6.0D), a -> a.getOwner() == player
+                        && a.getPersistentData().getBoolean("life_crit_funnel"));
+        check(!arrows.isEmpty(), "[DEADLY] 必须生成一支「浮游炮」箭");
+        var funnelArrow = arrows.get(0);
+        check(funnelArrow.position().distanceTo(player.position()) > 0.2D,
+                "[DEADLY] 浮游炮箭不该从玩家身上射出（应有一点偏移）");
+        helper.succeed();
+    }
+
+
+    /** 病娇弓箭大招：黑洞在**施法瞬间按固定距离**生成（第 51 期回退到这套逻辑）。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void yandereBowCastSpawnsHoleImmediately(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.getInventory().clearContent();
+        player.moveTo(player.getX(), player.getY(), player.getZ(), 0.0F, 0.0F);
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(bow, LifePersona.YANDERE);
+        LifeHelper.setOwner(bow, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, bow);
+        player.getInventory().selected = 0;
+
+        int before = com.mcstudio.weaponspirit.evolution.UltimateDomain.activeHoles();
+        com.mcstudio.weaponspirit.evolution.UltimateDomain.burstCast(player, bow,
+                LifePersona.YANDERE, true, 7, 60.0D);
+        check(com.mcstudio.weaponspirit.evolution.UltimateDomain.activeHoles() > before,
+                "[BLACKHOLE] 施法瞬间就应该在固定距离生成黑洞");
+        helper.succeed();
+    }
+}

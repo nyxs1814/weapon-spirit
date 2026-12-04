@@ -1,0 +1,26 @@
+{
+  "parent": "weapon_spirit:root",
+  "display": {
+    "icon": {
+      "item": "weapon_spirit:life_fragment"
+    },
+    "title": {
+      "translate": "advancements.weapon_spirit.restored.title"
+    },
+    "description": {
+      "translate": "advancements.weapon_spirit.restored.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

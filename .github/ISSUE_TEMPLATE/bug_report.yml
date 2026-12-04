@@ -1,0 +1,53 @@
+name: Bug report
+description: Report something that does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please fill in the fields below — without the versions and log I usually cannot reproduce the issue.
+  - type: input
+    id: mod-version
+    attributes:
+      label: Weapon Spirit version
+      description: The file name you installed, e.g. `weapon_spirit-0.3.1.beta-forge-1.20.1.jar`
+    validations:
+      required: true
+  - type: input
+    id: mc-forge
+    attributes:
+      label: Minecraft / Forge
+      placeholder: 1.20.1 / 47.3.0
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Enchant an iron sword with Life II
+        2. Kill 100 mobs
+        3. Press R
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / crash report
+      description: Paste the relevant part of `logs/latest.log` or the crash report (use a gist or pastebin link if it is long).
+    validations:
+      required: false
+  - type: input
+    id: other-mods
+    attributes:
+      label: Other mods
+      description: Especially rendering mods (Oculus/Iris, OptiFine) or inventory/HUD mods.
+    validations:
+      required: false

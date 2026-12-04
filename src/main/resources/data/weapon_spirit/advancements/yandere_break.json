@@ -1,0 +1,26 @@
+{
+  "parent": "weapon_spirit:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:wither_rose"
+    },
+    "title": {
+      "translate": "advancements.weapon_spirit.yandere_break.title"
+    },
+    "description": {
+      "translate": "advancements.weapon_spirit.yandere_break.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

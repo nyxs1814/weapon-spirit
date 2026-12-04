@@ -1,0 +1,26 @@
+{
+  "parent": "weapon_spirit:david_and_goliath",
+  "display": {
+    "icon": {
+      "item": "minecraft:trident"
+    },
+    "title": {
+      "translate": "advancements.weapon_spirit.godslayer.title"
+    },
+    "description": {
+      "translate": "advancements.weapon_spirit.godslayer.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 200
+  }
+}

@@ -1,0 +1,18 @@
+# 统一换行：仓库里用 LF，Windows 检出时自动转 CRLF
+* text=auto
+
+*.java   text eol=lf
+*.gradle text eol=lf
+*.properties text eol=lf
+*.json   text eol=lf
+*.md     text eol=lf
+*.yml    text eol=lf
+*.toml   text eol=lf
+*.fsh    text eol=lf
+*.vsh    text eol=lf
+*.py     text eol=lf
+
+# 二进制资源不要做任何转换
+*.png binary
+*.ogg binary
+*.jar binary

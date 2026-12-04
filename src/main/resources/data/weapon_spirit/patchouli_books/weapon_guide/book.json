@@ -1,0 +1,16 @@
+{
+  "name": "器灵 · 指南",
+  "landing_text": "尊敬的器灵之主：$(br2)这本册子由「器灵」们共同写成。它们会告诉你：自己是怎么醒来的、怎么变强、什么时候会替你挡下那一刀，以及——它们各自的脾气。$(br2)$(li)所有数值都是$(l)默认参考值$()$(li)大部分都能在 config 里调整",
+  "version": 2,
+  "creative_tab": "minecraft:tools_and_utilities",
+  "book_texture": "patchouli:textures/gui/book_cyan.png",
+  "model": "weapon_spirit:weapon_guide",
+  "use_resource_pack": true,
+  "i18n": false,
+  "show_progress": false,
+  "nameplate_color": "55B6E2",
+  "link_color": "8E6BFF",
+  "link_hover_color": "B39CFF",
+  "text_color": "3A3A44",
+  "header_color": "2C7AA8"
+}

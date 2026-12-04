@@ -1,0 +1,337 @@
+package com.mcstudio.weaponspirit.evolution;
+
+import com.mcstudio.weaponspirit.LifeEnchant;
+import com.mcstudio.weaponspirit.event.LifeEvents;
+import com.mcstudio.weaponspirit.util.LifeDialogues;
+import com.mcstudio.weaponspirit.util.LifeHelper;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 进化（词条三选一）：每 1000 杀 / 首杀凋零 / 首杀末影龙各给一次机会。
+ *
+ * 选择界面走聊天框可点击文本（[1]/[2]/[3] 与 [重掷]），命令入口 /lifeevo，
+ * 这样生存玩家也能用（/spirit 是管理员指令）。
+ */
+public final class EvolutionManager {
+
+    private static final UUID HASTE_ID = UUID.fromString("9f4b2c1d-7a3e-4c52-8b61-0d2e3f4a5b6c");
+    private static final int BASE_OPTIONS = 3;
+    private static final int REROLLS_PER_CHOICE = 3;
+    private static final int REROLL_CAP = 9;
+
+    private record Offer(UUID weaponId, List<PerkSet.Instance> options, boolean epic) {
+    }
+
+    private static final Map<UUID, Offer> OFFERS = new HashMap<>();
+
+    private EvolutionManager() {
+    }
+
+    // ------------------------------------------------------------------ 发放机会
+
+    /** 击杀触发：每满 1000 杀给一次；由调用方保证只发一次。 */
+    public static void grantToken(ServerPlayer player, ItemStack weapon, int amount) {
+        if (amount <= 0 || !LifeHelper.isLifeWeapon(weapon)) {
+            return;
+        }
+        int tokens = PerkSet.getInt(weapon, PerkSet.TAG_TOKENS) + amount;
+        PerkSet.setInt(weapon, PerkSet.TAG_TOKENS, tokens);
+        tryOffer(player, weapon);
+    }
+
+    /** 每跨过一个大阶段额外给一次「史诗保底」三选一。 */
+    public static void grantEpicToken(ServerPlayer player, ItemStack weapon, int amount) {
+        if (amount <= 0 || !LifeHelper.isLifeWeapon(weapon)) {
+            return;
+        }
+        int tokens = PerkSet.getInt(weapon, PerkSet.TAG_EPIC_TOKENS) + amount;
+        PerkSet.setInt(weapon, PerkSet.TAG_EPIC_TOKENS, tokens);
+        tryOffer(player, weapon);
+    }
+
+    /** 每次开启新选择时，重掷次数 +3 并封顶（没用完的累积到下次）。 */
+    public static int bankForNewChoice(int current) {
+        return Mth.clamp(current + REROLLS_PER_CHOICE, 0, REROLL_CAP);
+    }
+
+    public static void tryOffer(ServerPlayer player, ItemStack weapon) {
+        if (OFFERS.containsKey(player.getUUID())) {
+            return; // 上一个还没选，机会先攒着
+        }
+        if (PerkSet.getInt(weapon, PerkSet.TAG_TOKENS) <= 0
+                && PerkSet.getInt(weapon, PerkSet.TAG_EPIC_TOKENS) <= 0) {
+            return;
+        }
+        if (!LifeHelper.isAwakened(weapon)) {
+            return;
+        }
+        boolean epic = PerkSet.getInt(weapon, PerkSet.TAG_EPIC_TOKENS) > 0;
+        open(player, weapon, epic);
+    }
+
+    /** 开一次选择；epic = 史诗保底（三个选项都至少史诗）。 */
+    private static void open(ServerPlayer player, ItemStack weapon, boolean epic) {
+        boolean fate = PerkSet.total(weapon, Perk.FATE) > 0.0D;
+        int count = BASE_OPTIONS + (fate ? 1 : 0);
+        boolean ultimateUnlocked = UltimateManager.unlocked(weapon);
+        // 三叉戟没有横扫机制：随机池里直接排除「横扫继承基础伤害」
+        java.util.Set<com.mcstudio.weaponspirit.evolution.Perk> excluded =
+                weapon.getItem() instanceof net.minecraft.world.item.TridentItem
+                        ? java.util.Set.of(com.mcstudio.weaponspirit.evolution.Perk.SWEEP)
+                        : java.util.Set.of();
+        List<PerkSet.Instance> options = PerkSet.rollOptions(count, weapon.getItem() instanceof BowItem,
+                player.getRandom(), fate, epic ? Perk.Rarity.EPIC : Perk.Rarity.COMMON, ultimateUnlocked, excluded);
+        OFFERS.put(player.getUUID(), new Offer(LifeHelper.weaponId(weapon), options, epic));
+        // 每次开启新的选择：重掷次数 +3（没用完的累积到下次），上限 9
+        int bank = bankForNewChoice(PerkSet.getInt(weapon, PerkSet.TAG_REROLLS));
+        PerkSet.setInt(weapon, PerkSet.TAG_REROLLS, bank);
+        sendMenu(player, weapon);
+    }
+
+    // ------------------------------------------------------------------ 界面
+
+    public static boolean hasOffer(ServerPlayer player) {
+        return OFFERS.containsKey(player.getUUID());
+    }
+
+    /** 供面板读取：当前攒着的那次选择的选项。 */
+    public static List<PerkSet.Instance> currentOptions(ServerPlayer player) {
+        Offer offer = OFFERS.get(player.getUUID());
+        return offer == null ? List.of() : offer.options();
+    }
+
+    public static boolean currentOfferEpic(ServerPlayer player) {
+        Offer offer = OFFERS.get(player.getUUID());
+        return offer != null && offer.epic();
+    }
+
+    public static void sendMenu(ServerPlayer player, ItemStack weapon) {
+        Offer offer = OFFERS.get(player.getUUID());
+        if (offer == null) {
+            return;
+        }
+        String name = weapon.getHoverName().getString();
+        int rerolls = PerkSet.getInt(weapon, PerkSet.TAG_REROLLS);
+        // 聊天框只发一句符合性格的提示，具体选择在面板（H）里点
+        com.mcstudio.weaponspirit.util.LifePersona persona = com.mcstudio.weaponspirit.util.LifeHelper
+                .personaOrCold(weapon);
+        String hint = com.mcstudio.weaponspirit.util.LifeDialogues.pick(persona,
+                com.mcstudio.weaponspirit.util.LifeDialogues.Cat.EVOLVE_HINT, player.getRandom(),
+                com.mcstudio.weaponspirit.util.LifeHelper.kills(weapon));
+        if (hint == null || hint.isEmpty()) {
+            hint = "我有变化了。打开面板看看吧。";
+        }
+        player.sendSystemMessage(Component.literal("「" + name + "」 ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(String.format(java.util.Locale.ROOT, hint,
+                                offer.epic() ? "（史诗保底）" : "", rerolls))
+                        .withStyle(persona.color())));
+        player.sendSystemMessage(Component.literal("　→ 按 H 打开词条面板选择")
+                .withStyle(ChatFormatting.DARK_GRAY));
+        for (int i = 0; i < offer.options().size(); i++) {
+            PerkSet.Instance instance = offer.options().get(i);
+            String label = " [" + (i + 1) + "] " + PerkText.name(instance) + " · " + PerkText.rarity(instance)
+                    + " — " + PerkText.describe(instance);
+            MutableComponent line = Component.literal(label)
+                    .withStyle(Style.EMPTY.withColor(PerkText.color(instance))
+                            .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/spiritevo pick " + (i + 1)))
+                            .withUnderlined(true));
+            player.sendSystemMessage(line);
+        }
+        player.sendSystemMessage(Component.literal("[重掷（剩 " + rerolls + "）]")
+                .withStyle(Style.EMPTY.withColor(ChatFormatting.YELLOW).withUnderlined(true)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/spiritevo reroll"))));
+    }
+
+    public static boolean reroll(ServerPlayer player) {
+        Offer offer = OFFERS.get(player.getUUID());
+        if (offer == null) {
+            return false;
+        }
+        ItemStack weapon = findWeapon(player, offer.weaponId());
+        if (weapon == null) {
+            OFFERS.remove(player.getUUID());
+            return false;
+        }
+        int bank = PerkSet.getInt(weapon, PerkSet.TAG_REROLLS);
+        if (bank <= 0) {
+            player.sendSystemMessage(Component.literal("没有重掷次数了。").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        PerkSet.setInt(weapon, PerkSet.TAG_REROLLS, bank - 1);
+        open(player, weapon, offer.epic());
+        return true;
+    }
+
+    public static boolean pick(ServerPlayer player, int index) {
+        Offer offer = OFFERS.get(player.getUUID());
+        if (offer == null) {
+            player.sendSystemMessage(Component.literal("现在没有待选的进化。").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        ItemStack weapon = findWeapon(player, offer.weaponId());
+        if (weapon == null) {
+            OFFERS.remove(player.getUUID());
+            player.sendSystemMessage(Component.literal("那把武器不在背包里了，进化机会先留着。").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        if (index < 1 || index > offer.options().size()) {
+            player.sendSystemMessage(Component.literal("没有这个选项。").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        PerkSet.Instance chosen = offer.options().get(index - 1);
+        PerkSet.add(weapon, chosen.perk(), chosen.value());
+        if (offer.epic()) {
+            PerkSet.setInt(weapon, PerkSet.TAG_EPIC_TOKENS,
+                    Math.max(0, PerkSet.getInt(weapon, PerkSet.TAG_EPIC_TOKENS) - 1));
+        } else {
+            PerkSet.setInt(weapon, PerkSet.TAG_TOKENS,
+                    Math.max(0, PerkSet.getInt(weapon, PerkSet.TAG_TOKENS) - 1));
+        }
+        OFFERS.remove(player.getUUID());
+        applyAttackSpeed(player, weapon);
+        LifeEvents.forceSpeak(player, weapon, LifeDialogues.Cat.EVOLVE,
+                PerkText.name(chosen), PerkText.describe(chosen));
+        player.sendSystemMessage(Component.literal("已获得：" + PerkText.name(chosen) + " · " + PerkText.rarity(chosen))
+                .withStyle(ChatFormatting.LIGHT_PURPLE));
+        tryOffer(player, weapon);
+        return true;
+    }
+
+    public static void forget(UUID playerId) {
+        OFFERS.remove(playerId);
+    }
+
+    // ------------------------------------------------------------------ 属性
+
+    /** 进攻速度词条：每次词条变化 / 每秒刷新一次，幂等。 */
+    public static void applyAttackSpeed(ServerPlayer player, ItemStack weapon) {
+        double haste = weapon == null ? 0.0D : Math.min(0.6D, PerkSet.total(weapon, Perk.HASTE));
+        AttributeInstance instance = player.getAttribute(Attributes.ATTACK_SPEED);
+        if (instance == null) {
+            return;
+        }
+        AttributeModifier existing = instance.getModifier(HASTE_ID);
+        if (haste <= 0.0D) {
+            if (existing != null) {
+                instance.removeModifier(HASTE_ID);
+            }
+            return;
+        }
+        if (existing != null && Math.abs(existing.getAmount() - haste) < 1.0E-4D) {
+            return;
+        }
+        if (existing != null) {
+            instance.removeModifier(HASTE_ID);
+        }
+        instance.addTransientModifier(new AttributeModifier(HASTE_ID, "life_perk_haste", haste,
+                AttributeModifier.Operation.MULTIPLY_TOTAL));
+    }
+
+    public static ItemStack findWeapon(ServerPlayer player, UUID weaponId) {
+        for (ItemStack stack : player.getInventory().items) {
+            if (weaponId.equals(LifeHelper.weaponIdOrNull(stack)) && LifeHelper.isLifeWeapon(stack)) {
+                return stack;
+            }
+        }
+        for (ItemStack stack : player.getInventory().offhand) {
+            if (weaponId.equals(LifeHelper.weaponIdOrNull(stack)) && LifeHelper.isLifeWeapon(stack)) {
+                return stack;
+            }
+        }
+        return null;
+    }
+
+    /** 词条文本（名字 / 稀有度 / 效果说明 / 颜色）。 */
+    public static final class PerkText {
+        private PerkText() {
+        }
+
+        public static String name(PerkSet.Instance instance) {
+            return Component.translatable("perk." + LifeEnchant.MOD_ID + "." + instance.key()).getString();
+        }
+
+        /** 带「染血」状态的武器上，朗基努斯之枪显示成进化后的名字。 */
+        public static String name(PerkSet.Instance instance, ItemStack weapon) {
+            if (instance.perk() == com.mcstudio.weaponspirit.evolution.Perk.LONGINUS
+                    && com.mcstudio.weaponspirit.util.LifeHelper.hasBloodLonginus(weapon)) {
+                return Component.translatable("tooltip." + LifeEnchant.MOD_ID + ".blood_longinus").getString();
+            }
+            return name(instance);
+        }
+
+        public static String rarity(PerkSet.Instance instance) {
+            return Component.translatable("perk_rarity." + LifeEnchant.MOD_ID + "." + instance.rarity().key()).getString();
+        }
+
+        public static ChatFormatting color(PerkSet.Instance instance) {
+            return switch (instance.rarity()) {
+                case COMMON -> ChatFormatting.WHITE;
+                case RARE -> ChatFormatting.AQUA;
+                case EPIC -> ChatFormatting.LIGHT_PURPLE;
+                case LEGENDARY -> ChatFormatting.GOLD;
+            };
+        }
+
+        public static String describe(PerkSet.Instance instance) {
+            double v = instance.value();
+            String pct = String.format(Locale.ROOT, "%.1f%%", v * 100.0D);
+            return switch (instance.perk()) {
+                case VOID_EDGE, VOID_ARROW -> pct + " 伤害转为虚空伤害";
+                case EXECUTE -> "对生命低于 30% 的目标 +" + pct + " 伤害";
+                case CRIT -> "跳劈暴击伤害 +" + pct;
+                case CRIT_ARROW -> pct + " 概率射出双倍伤害的箭";
+                case HASTE -> "+" + pct + " 攻击速度";
+                case FRENZY_COOLDOWN -> "狂热冷却 -" + pct;
+                case FRENZY_POWER -> "狂热攻击/攻速加成 +" + pct;
+                case FRENZY_THRESHOLD -> "狂热所需击杀 -" + pct;
+                case SWEEP -> "横扫继承 " + pct + " 的加成伤害";
+                case BLOODTHIRST -> "每次击杀回复 " + String.format(Locale.ROOT, "%.1f", v) + " 点生命";
+                case PIERCE -> "箭矢额外穿透 " + (int) Math.round(v) + " 个目标";
+                case RAPID -> "+" + pct + " 箭矢初速";
+                case MARKSMAN -> "远距离最多 +" + pct + " 箭矢伤害";
+                case QUICK_DRAW -> "拉弓速度 +" + pct;
+                case PENETRATE -> "命中后削减敌人 "
+                        + String.format(Locale.ROOT, "%.2f", v) + " 秒无敌帧";
+                case FATE -> "下次进化多一个选项，且数值更好";
+                case ULT_COST -> "大招耐久消耗 -" + pct;
+                case ULT_CD -> "大招冷却 -" + pct;
+                case GUARD -> "手持时受到伤害 -" + pct;
+                case TOUGHNESS -> "耐久耗尽时有 " + pct + " 概率不碎（等效 +耐久）";
+                case REACH -> "攻击距离 +" + pct;
+                case ELBOW -> "拿弓近战时额外击退 +" + pct + "（乘积叠加）";
+                case GIANT_SLAYER -> "附加目标最大生命 " + pct + " 的伤害";
+                case FEAST -> "击杀后按目标最大生命回复饱食度（" + pct + "）";
+                case LOW_GRAVITY -> "箭矢受到的重力 -" + pct;
+                case NO_DRAG -> "箭矢受到的空气/水阻力 -" + pct;
+                case SWIFT -> "箭矢初速 +" + pct + "，下坠 -" + pct;
+                case SWORD_WAVE -> "挥砍打出剑气，造成 " + pct + " 攻击力的范围伤害";
+                case EXPLOSIVE_ARROW -> "箭矢落点爆炸，造成 " + pct + " 攻击力的范围伤害";
+                case SOUL_SNATCH -> "命中时清空敌人 AI "
+                        + String.format(Locale.ROOT, "%.1f", v) + " 秒";
+                case BYPASS_LIMIT -> "被限伤时把 " + pct + " 的伤害转为强制扣血";
+                case KILL_AURA -> "手持时自动攻击附近生物 / 自动发射锁头箭";
+                case LONGINUS -> "伤害的 " + pct + " 会削减目标生命上限，归零即死";
+                case BLOCK -> "格挡：每次受击减伤 "
+                        + String.format(Locale.ROOT, "%.1f", v) + " 点（吃攻击力加成，0.2 秒冷却）";
+                case ENDER_HUNTER -> "弹射物命中末影人时不再触发末影闪避（只能靠弓近战击杀末影人获得）";
+            };
+        }
+    }
+}

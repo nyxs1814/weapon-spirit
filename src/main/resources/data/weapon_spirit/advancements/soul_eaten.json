@@ -1,0 +1,33 @@
+{
+  "parent": "weapon_spirit:root",
+  "display": {
+    "icon": {
+      "item": "weapon_spirit:soul_essence"
+    },
+    "title": {
+      "translate": "advancements.weapon_spirit.soul_eaten.title"
+    },
+    "description": {
+      "translate": "advancements.weapon_spirit.soul_eaten.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "eat_essence": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": [
+            "weapon_spirit:soul_essence"
+          ]
+        }
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}
