@@ -1024,50 +1024,66 @@ public final class LifeGameTests {
         });
     }
 
-    /** 傲娇近战「血怒斩」也要破坏地形（用户报：只有阳光与高冷不破坏）。 */
+    /** 统计某个坐标周围 13×7×13 区域里的空块数量（用于比较施法前后）。 */
+    private static int countAirAround(net.minecraft.server.level.ServerLevel level,
+                                      net.minecraft.world.phys.Vec3 pos) {
+        var center = net.minecraft.core.BlockPos.containing(pos);
+        int air = 0;
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dy = -3; dy <= 3; dy++) {
+                for (int dz = -6; dz <= 6; dz++) {
+                    if (level.getBlockState(center.offset(dx, dy, dz)).isAir()) {
+                        air++;
+                    }
+                }
+            }
+        }
+        return air;
+    }
+
+    /**
+     * 傲娇近战「血怒斩」要破坏地形（用户报：只有阳光与高冷不破坏）。
+     *
+     * <p>断言方式：施法前记下**玩家坐标**，施法后扫描该坐标周围的空块数量。
+     * 这样不依赖"坑一定落在预埋方块上"——CI 与本地并行顺序不同也不会假失败。</p>
+     */
     @GameTest(template = "empty", timeoutTicks = 80)
     public static void tauntSlamBreaksTerrain(GameTestHelper helper) {
         var level = helper.getLevel();
         var player = isolatedPlayer(level, "taunt-terrain");
         com.mcstudio.weaponspirit.util.LifeHelper.setTerrainFxDisabled(player, false);
+
         var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
         player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        var castPos = player.position();
 
-        /*
-         * 铺满整个结构地板（3×5 的底面）。
-         * 之前只在脚下 3×3 放石头，而傲娇近战现在是「往面朝方向挖 3.2 格」——
-         * 结构只有 5 格长，坑经常落在石头之外，本地因为玩家朝向被其它用例改过而侥幸通过，
-         * CI 上朝向是干净的 yaw=0 就直接 dug=0（假失败）。
-         */
-        java.util.List<net.minecraft.core.BlockPos> ground = new java.util.ArrayList<>();
+        // 铺满整个结构地板（3×5），保证无论朝哪个方向挖都有方块可挖
         for (int x = 0; x <= 2; x++) {
             for (int z = 0; z <= 4; z++) {
-                net.minecraft.core.BlockPos rel = new net.minecraft.core.BlockPos(x, 0, z);
-                helper.setBlock(rel, net.minecraft.world.level.block.Blocks.STONE);
-                net.minecraft.core.BlockPos abs = helper.absolutePos(rel);
-                if (!level.getBlockState(abs).isAir()) {
-                    ground.add(abs);
-                }
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
+                        net.minecraft.world.level.block.Blocks.STONE);
             }
         }
-        check(!ground.isEmpty(), "[TERRAIN] setup: ground blocks must exist");
-        check(ground.size() >= 12, "[TERRAIN] setup: floor should be filled, got " + ground.size());
 
         ItemStack taunt = new ItemStack(Items.IRON_SWORD);
         taunt.enchant(ModEnchantments.LIFE.get(), 2);
         LifeHelper.awaken(taunt, LifePersona.TAUNT);
-        // 傲娇不是领域型：游戏里走的是 burstCast（performCast → isDomain=false）
+        LifeHelper.setOwner(taunt, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, taunt);
+        player.getInventory().selected = 0;
+
+        int airBefore = countAirAround(level, castPos);
         com.mcstudio.weaponspirit.evolution.UltimateDomain.burstCast(player, taunt,
                 LifePersona.TAUNT, false, 6, 60.0D);
 
         helper.runAfterDelay(20, () -> {
-            int dug = 0;
-            for (net.minecraft.core.BlockPos pos : ground) {
-                if (level.getBlockState(pos).isAir()) {
-                    dug++;
-                }
-            }
-            check(dug > 0, "[TERRAIN] taunt melee ultimate must destroy blocks, dug=" + dug);
+            int airAfter = countAirAround(level, castPos);
+            int dug = airAfter - airBefore;
+            com.mcstudio.weaponspirit.LifeEnchant.LOGGER.info(
+                    "[weapon_spirit] test taunt-terrain: castPos={} playerNow={} air {} -> {} (dug={})",
+                    castPos, player.position(), airBefore, airAfter, dug);
+            check(dug >= 3, "[TERRAIN] taunt melee ultimate must destroy blocks, dug=" + dug
+                    + " air " + airBefore + "->" + airAfter + " castPos=" + castPos);
             helper.succeed();
         });
     }
