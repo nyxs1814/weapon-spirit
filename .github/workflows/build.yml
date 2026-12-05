@@ -32,8 +32,31 @@ jobs:
       - name: Build + unit tests
         run: ./gradlew build --no-daemon --console=plain
 
+      # 用 tee 接住日志：失败时把失败的用例打印成注解，方便在没有日志权限的地方定位
       - name: In-game GameTests
-        run: ./gradlew runGameTestServer --no-daemon --console=plain
+        shell: bash
+        run: |
+          set +e
+          ./gradlew runGameTestServer --no-daemon --console=plain 2>&1 | tee gametest.log
+          status=${PIPESTATUS[0]}
+          if [ $status -ne 0 ]; then
+            echo "=== failing tests ==="
+            grep -E "failed!|required tests|Exception|Caused by" gametest.log | head -40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+          exit $status
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-logs
+          path: |
+            gametest.log
+            run/logs/latest.log
+            build/reports/**
+          if-no-files-found: ignore
 
       - name: Upload jar
         uses: actions/upload-artifact@v4
