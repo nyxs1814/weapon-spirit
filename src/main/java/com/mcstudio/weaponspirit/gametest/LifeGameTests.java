@@ -977,10 +977,11 @@ public final class LifeGameTests {
         var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
         player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, -90.0F);
 
+        // 同样铺满地板：抬头时近战会把视线拍平，挖的方向取决于水平朝向，不能只铺脚下 3×3
         java.util.List<net.minecraft.core.BlockPos> ground = new java.util.ArrayList<>();
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                net.minecraft.core.BlockPos rel = new net.minecraft.core.BlockPos(1 + dx, 0, 1 + dz);
+        for (int x = 0; x <= 2; x++) {
+            for (int z = 0; z <= 4; z++) {
+                net.minecraft.core.BlockPos rel = new net.minecraft.core.BlockPos(x, 0, z);
                 helper.setBlock(rel, net.minecraft.world.level.block.Blocks.STONE);
                 net.minecraft.core.BlockPos abs = helper.absolutePos(rel);
                 if (!level.getBlockState(abs).isAir()) {
@@ -989,6 +990,7 @@ public final class LifeGameTests {
             }
         }
         check(!ground.isEmpty(), "[TERRAIN] setup: ground blocks must exist");
+        check(ground.size() >= 12, "[TERRAIN] setup: floor should be filled, got " + ground.size());
 
         ItemStack yandere = new ItemStack(Items.IRON_SWORD);
         yandere.enchant(ModEnchantments.LIFE.get(), 2);
@@ -1017,10 +1019,16 @@ public final class LifeGameTests {
         var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
         player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
 
+        /*
+         * 铺满整个结构地板（3×5 的底面）。
+         * 之前只在脚下 3×3 放石头，而傲娇近战现在是「往面朝方向挖 3.2 格」——
+         * 结构只有 5 格长，坑经常落在石头之外，本地因为玩家朝向被其它用例改过而侥幸通过，
+         * CI 上朝向是干净的 yaw=0 就直接 dug=0（假失败）。
+         */
         java.util.List<net.minecraft.core.BlockPos> ground = new java.util.ArrayList<>();
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                net.minecraft.core.BlockPos rel = new net.minecraft.core.BlockPos(1 + dx, 0, 1 + dz);
+        for (int x = 0; x <= 2; x++) {
+            for (int z = 0; z <= 4; z++) {
+                net.minecraft.core.BlockPos rel = new net.minecraft.core.BlockPos(x, 0, z);
                 helper.setBlock(rel, net.minecraft.world.level.block.Blocks.STONE);
                 net.minecraft.core.BlockPos abs = helper.absolutePos(rel);
                 if (!level.getBlockState(abs).isAir()) {
@@ -1029,6 +1037,7 @@ public final class LifeGameTests {
             }
         }
         check(!ground.isEmpty(), "[TERRAIN] setup: ground blocks must exist");
+        check(ground.size() >= 12, "[TERRAIN] setup: floor should be filled, got " + ground.size());
 
         ItemStack taunt = new ItemStack(Items.IRON_SWORD);
         taunt.enchant(ModEnchantments.LIFE.get(), 2);
