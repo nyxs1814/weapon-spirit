@@ -35,6 +35,20 @@ import java.util.UUID;
 @PrefixGameTestTemplate(false)
 public final class LifeGameTests {
 
+    /**
+     * 给单个用例的**独立** FakePlayer。
+     *
+     * <p>GameTests 会并行跑，`FakePlayerFactory.getMinecraft(level)` 返回的是**同一个**实例，
+     * 别的用例一 `moveTo` 就会把这个用例的站位改掉——地形类用例因此把坑挖到别处（CI 上 dug=0 的真因）。
+     * 按 tag 生成不同 GameProfile 就能拿到互不干扰的实例。</p>
+     */
+    private static net.minecraft.server.level.ServerPlayer isolatedPlayer(
+            net.minecraft.server.level.ServerLevel level, String tag) {
+        return net.minecraftforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(
+                        java.util.UUID.nameUUIDFromBytes(("ws-" + tag).getBytes()), "WS" + tag));
+    }
+
     private LifeGameTests() {
     }
 
@@ -431,7 +445,7 @@ public final class LifeGameTests {
     public static void sunnyPillarsSuppressEnemiesInRange(GameTestHelper helper) {
         var level = helper.getLevel();
         var origin = helper.absolutePos(new net.minecraft.core.BlockPos(8, 2, 8));
-        var caster = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var caster = isolatedPlayer(level, "sunny-pillars");
         caster.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
 
         // 六只僵尸摆在与光柱环相同的位置上，保证一定落在柱内
@@ -903,7 +917,7 @@ public final class LifeGameTests {
     @GameTest(template = "empty", timeoutTicks = 80)
     public static void yandereUltimateBreaksTerrainButSunnyDoesNot(GameTestHelper helper) {
         var level = helper.getLevel();
-        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var player = isolatedPlayer(level, "yandere-vs-sunny");
         com.mcstudio.weaponspirit.util.LifeHelper.setTerrainFxDisabled(player, false);
         var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
         player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
@@ -972,7 +986,7 @@ public final class LifeGameTests {
     @GameTest(template = "empty", timeoutTicks = 80)
     public static void yandereCleaveDigsEvenWhenLookingUp(GameTestHelper helper) {
         var level = helper.getLevel();
-        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var player = isolatedPlayer(level, "yandere-lookup");
         com.mcstudio.weaponspirit.util.LifeHelper.setTerrainFxDisabled(player, false);
         var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
         player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, -90.0F);
@@ -1014,7 +1028,7 @@ public final class LifeGameTests {
     @GameTest(template = "empty", timeoutTicks = 80)
     public static void tauntSlamBreaksTerrain(GameTestHelper helper) {
         var level = helper.getLevel();
-        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var player = isolatedPlayer(level, "taunt-terrain");
         com.mcstudio.weaponspirit.util.LifeHelper.setTerrainFxDisabled(player, false);
         var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
         player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
@@ -1516,7 +1530,7 @@ public final class LifeGameTests {
     public static void coldMeleeDomainErasesAiAndDebuffsPlayers(GameTestHelper helper) {
         var level = helper.getLevel();
         var origin = helper.absolutePos(new net.minecraft.core.BlockPos(8, 2, 8));
-        var caster = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var caster = isolatedPlayer(level, "cold-domain");
         caster.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
 
         var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
