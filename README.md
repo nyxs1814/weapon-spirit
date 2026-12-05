@@ -1,5 +1,8 @@
 # 附魔：器灵（Weapon Spirit）
 
+![build](https://github.com/nyxs1814/weapon-spirit/actions/workflows/build.yml/badge.svg)
+![license](https://img.shields.io/badge/license-MIT-blue)
+
 Minecraft **1.20.1 · Forge 47.3.0** 附魔模组：一把会成长、会说话、会吃醋、会替你去死、还会发狂的武器附魔。
 
 > 状态：**Beta 预览**（`0.3.1-beta`）· 许可 **MIT** · 源码与问题反馈见仓库 Issues

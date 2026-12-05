@@ -121,3 +121,48 @@ choose **Significant** — the majority of the code was AI-assisted.
 The Description editor **is** the body — it accepts Markdown (or the WYSIWYG toggle) and is what readers
 scroll through on the project page. Screenshots and videos are attached separately in the project gallery,
 not pasted inside the description.
+
+---
+
+## GitHub Release notes (v0.3.1-beta)
+
+Use this when creating a GitHub Release (tag `v0.3.1-beta`, attach
+`weapon_spirit-0.3.1.beta-forge-1.20.1.jar`). GitHub Releases are aimed at developers and modpack
+authors; CurseForge is where players download.
+
+```markdown
+## Weapon Spirit v0.3.1-beta
+
+First public preview: a living weapon enchantment for Minecraft 1.20.1 (Forge 47.3.0).
+
+### What is included
+- **Life enchantment (I/II)** for swords, bows, crossbows and tridents — never from an enchanting table,
+  only librarian trades, End City and Bastion loot.
+- **Awakening at 100 kills (level II)** → one of four personalities (Tsundere / Sunny / Cold / Yandere),
+  each with a low-affinity and a high-affinity dialogue tier that switches at 1,000 kills.
+- **Named growth stages** (0 / 100 / 1k / 10k / 20k / 30k / 40k / 50k kills) and randomized perks with
+  rarity colours, reroll tokens and epic pity.
+- **Four ultimate kits at 10,000 kills**, melee and ranged variants differing by persona
+  (following light pillar / frost domain / terrain cleave + piercing beam / blade slash + black hole).
+- **Loyalty return** for awakened weapons, **lethal-hit guard**, and the fragments / soul essence /
+  humanity repair loop.
+- **Patchouli guide** (optional dependency) covering every mechanic.
+
+### Late fixes since the first build
+- Quick Draw is decoupled from the rapid-fire toggle and capped at +150 %; rapid fire no longer
+  interrupts the bow draw.
+- Deadly Shot's extra arrow is fired from a persona-coloured funnel instead of doubling the main arrow.
+- Explosive arrows now detonate on block hits too, and inherit the growth / crit / marksman multipliers
+  without triggering perk side effects.
+- Yandere bow ultimate spawns its black hole at a fixed distance at cast time; pull radius is 14 blocks.
+- Panel perk entries and evolution choices are coloured by rarity.
+
+### Verified
+- 78 unit tests, 52 in-game GameTests — green in CI on a clean Linux runner
+  (JDK 17, `./gradlew build` + `./gradlew runGameTestServer`).
+
+### Known limitations
+- Old saves from the `vessel_spirit` modId era do not migrate automatically.
+- Enchanting tables cannot offer Loyalty (vanilla restriction); use an anvil.
+- Iris / Oculus compatibility untested — disable `[fx] enableWarpPost` if effects look wrong.
+```
