@@ -396,6 +396,8 @@ public final class LifeEvents {
      */
     private static void automateBow(ServerPlayer player) {
         if (!player.isUsingItem()) {
+            com.mcstudio.weaponspirit.dev.LifeProbe.logThrottled("rapid-idle", 2000L, "RAPID",
+                    "未在拉弓（isUsingItem=false）：连发停手");
             return;
         }
         ItemStack bow = player.getUseItem();
@@ -405,6 +407,10 @@ public final class LifeEvents {
         boolean auto = player.getPersistentData().getBoolean("life_rapid_fire");
         boolean rapid = auto && LifeHelper.kills(bow) >= LifeConfig.rapidFireKills();
         if (!rapid) {
+            com.mcstudio.weaponspirit.dev.LifeProbe.logThrottled("rapid-off", 2000L, "RAPID",
+                    "连发未启用（开关=%s 杀敌=%d 需要=%d）",
+                    player.getPersistentData().getBoolean("life_rapid_fire"),
+                    LifeHelper.kills(bow), LifeConfig.rapidFireKills());
             return; // 非连发：交给原版蓄力（用户要求），这里一 tick 都不碰
         }
         int elapsed = 72000 - player.getUseItemRemainingTicks();
@@ -424,6 +430,9 @@ public final class LifeEvents {
         }
         int interval = LifeHelper.bowDrawTicks(quick, LifeConfig.rapidFireTicks());
         if (elapsed < Math.max(1, interval)) {
+            com.mcstudio.weaponspirit.dev.LifeProbe.logThrottled("rapid-charge", 500L, "RAPID",
+                    "等待蓄力：已拉 %d tick 需要 %d（疾弦=%.2f 基础=%d）",
+                    elapsed, Math.max(1, interval), quick, LifeConfig.rapidFireTicks());
             return;
         }
         fireOneRapidArrow(player, bow, now, interval);
@@ -438,14 +447,28 @@ public final class LifeEvents {
     private static void fireOneRapidArrow(ServerPlayer player, ItemStack bow, long now, int interval) {
         LifeRuntime.State state = LifeRuntime.of(player);
         state.nextBowTick = now + Math.max(1, interval);
+        int before = countOwnArrows(player);
         autoFiring = true;
         try {
             bow.getItem().releaseUsing(bow, player.level(), player, 0);
         } finally {
             autoFiring = false;
         }
+        int after = countOwnArrows(player);
         realignFreshArrows(player);
         player.getPersistentData().putLong(PD_BOW_SUPPRESS, now + 12L);
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("RAPID", "放箭 now=%d 间隔=%d 放出=%d 手头弹药=%d 耐久=%d/%d 抑制到=%d",
+                now, interval, Math.max(0, after - before), player.getProjectile(bow).getCount(),
+                bow.getMaxDamage() - bow.getDamageValue(), bow.getMaxDamage(), now + 12L);
+    }
+
+    /** 探针用：统计玩家自己射出的箭。 */
+    private static int countOwnArrows(ServerPlayer player) {
+        if (!(player.level() instanceof net.minecraft.server.level.ServerLevel level)) {
+            return 0;
+        }
+        return level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class,
+                player.getBoundingBox().inflate(6.0D), a -> a.getOwner() == player).size();
     }
 
     /**
@@ -695,11 +718,16 @@ public final class LifeEvents {
         boolean longIdle = lastUse > 0L && now - lastUse > LONG_IDLE_TICKS;
 
         int kills = LifeHelper.kills(weapon) + 1;
+        int killsLv2Before = LifeHelper.killsLv2(weapon);
         LifeHelper.setKills(weapon, kills);
         // 觉醒只看「2 级状态下」的击杀：1 级刷满再升级不会一杀就觉醒
         if (LifeHelper.level(weapon) >= 2) {
             LifeHelper.setKillsLv2(weapon, LifeHelper.killsLv2(weapon) + 1);
         }
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("KILL", "击杀 item=%s 总杀=%d 2级杀=%d→%d 等级=%d 已觉醒=%s 可觉醒=%s",
+                weapon.getItem(), kills, killsLv2Before, LifeHelper.killsLv2(weapon),
+                LifeHelper.level(weapon), LifeHelper.isAwakened(weapon),
+                LifeHelper.canAwaken(weapon));
 
         // 觉醒：**百杀 + 二级附魔**。之前是“第一次见血就觉醒”，导致一级武器也会觉醒开口说话（用户报的 bug）。
         // 现在觉醒前只有数值在涨（且 tooltip 不显示），一级武器永远停在沉睡态。
@@ -1328,6 +1356,8 @@ public final class LifeEvents {
         if (!autoFiring) {
             long suppressUntil = player.getPersistentData().getLong(PD_BOW_SUPPRESS);
             if (suppressUntil > 0L && player.level().getGameTime() < suppressUntil) {
+                com.mcstudio.weaponspirit.dev.LifeProbe.log("ARROW", "ArrowLoose 被抑制窗口取消：now=%d 抑制到=%d", 
+                        player.level().getGameTime(), suppressUntil);
                 event.setCanceled(true);
                 return;
             }

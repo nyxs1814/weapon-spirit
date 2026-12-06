@@ -53,6 +53,8 @@ public final class EvolutionManager {
         }
         int tokens = PerkSet.getInt(weapon, PerkSet.TAG_TOKENS) + amount;
         PerkSet.setInt(weapon, PerkSet.TAG_TOKENS, tokens);
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("EVO", "发机会 +%d → 现有 %d 次（杀敌=%d）", amount, tokens,
+                LifeHelper.kills(weapon));
         announceNewChance(player, weapon);
     }
 
@@ -73,6 +75,7 @@ public final class EvolutionManager {
      * 不再新建第二个 offer —— 否则玩家会看到两套互不相干的选项。</p>
      */
     private static void announceNewChance(ServerPlayer player, ItemStack weapon) {
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("EVO", "announceNewChance 已挂起待选=%s", OFFERS.containsKey(player.getUUID()));
         Offer pending = OFFERS.get(player.getUUID());
         java.util.UUID weaponId = LifeHelper.weaponIdOrNull(weapon);
         if (pending != null && weaponId != null && weaponId.equals(pending.weaponId())) {

@@ -108,6 +108,7 @@ public final class UltimateManager {
             return true;
         }
         if (!ready(player, weapon)) {
+            com.mcstudio.weaponspirit.dev.LifeProbe.log("ULT", "cast 被拒绝：冷却中，还需 %d 秒", remainingSeconds(player, weapon));
             player.displayClientMessage(Component.literal(
                             "「" + name(persona, bow) + "」还需 " + remainingSeconds(player, weapon) + " 秒")
                     .withStyle(ChatFormatting.DARK_GRAY), true);
@@ -200,7 +201,17 @@ public final class UltimateManager {
         }
 
         // 耐久消耗：初始一半，词条可以降低；允许耗碎时走残片流程
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("ULT", "cast 开始 item=%s id=%s 上限=%d 施法前损耗=%d costFactor=%.3f allowBreak=%s 词条ULT_COST=%.3f",
+                weapon.getItem(), LifeHelper.weaponIdOrNull(weapon), weapon.getMaxDamage(),
+                weapon.getDamageValue(), costFactor,
+                com.mcstudio.weaponspirit.config.LifeConfig.ultimateDurabilityBreak(),
+                com.mcstudio.weaponspirit.evolution.PerkSet.total(weapon,
+                        com.mcstudio.weaponspirit.evolution.Perk.ULT_COST));
         int durability = consumeDurability(weapon, costFactor);
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("ULT", "cast 结束 施法后损耗=%d 本次扣=%d 剩余耐久=%d 会碎=%s",
+                weapon.getDamageValue(), durability,
+                weapon.getMaxDamage() - weapon.getDamageValue(),
+                weapon.getDamageValue() >= weapon.getMaxDamage());
         if (weapon.getDamageValue() >= weapon.getMaxDamage()
                 && com.mcstudio.weaponspirit.config.LifeConfig.ultimateDurabilityBreak()) {
             // 允许耗碎：走与耐久耗尽一致的残片流程
