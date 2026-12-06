@@ -256,13 +256,29 @@ public final class UltimateManager {
         if (!weapon.isDamageableItem() || weapon.getMaxDamage() <= 0) {
             return 0;
         }
-        int max = weapon.getMaxDamage();
-        int cost = (int) Math.round(max * 0.5D * costFactor);
-        int limit = com.mcstudio.weaponspirit.config.LifeConfig.ultimateDurabilityBreak() ? max : max - 1;
-        int next = Math.min(limit, weapon.getDamageValue() + cost);
+        int next = ultimateDamageAfter(weapon.getDamageValue(), weapon.getMaxDamage(), costFactor,
+                com.mcstudio.weaponspirit.config.LifeConfig.ultimateDurabilityBreak());
         int spent = Math.max(0, next - weapon.getDamageValue());
         weapon.setDamageValue(next);
         return spent;
+    }
+
+    /**
+     * 大招结算后的耐久值（纯函数，便于测试）。
+     *
+     * @param damage    当前损耗值
+     * @param max       最大耐久
+     * @param costFactor 消耗比例（1.0 = 一半上限，词条「节能」会往下压）
+     * @param allowBreak 是否允许这次消耗把武器压到 0（耗碎成残片）
+     * @return 新的损耗值：不允许耗碎时**至少留 1 点耐久**
+     */
+    public static int ultimateDamageAfter(int damage, int max, double costFactor, boolean allowBreak) {
+        if (max <= 0) {
+            return Math.max(0, damage);
+        }
+        int cost = (int) Math.round(max * 0.5D * Math.max(0.0D, costFactor));
+        int limit = allowBreak ? max : max - 1;
+        return Math.min(limit, Math.max(0, damage) + cost);
     }
 
     // ------------------------------------------------------------------ 弓箭开幕光束

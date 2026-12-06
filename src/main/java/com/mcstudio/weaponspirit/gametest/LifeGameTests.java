@@ -2325,4 +2325,70 @@ public final class LifeGameTests {
                 "还有机会时应该立刻开下一次选择");
         helper.succeed();
     }
+
+    /**
+     * 连发必须**持续出箭**，不能“一发之后哑火”。
+     *
+     * <p>回归点：服务端替玩家放箭时也会触发 ArrowLooseEvent，
+     * 如果被我们自己的抑制窗口挡掉，就只剩第一发（用户报的 bug）。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 120)
+    public static void rapidFireKeepsShootingAfterFirstArrow(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "rapid-fire");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.getInventory().clearContent();
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(bow, LifePersona.SUNNY);
+        LifeHelper.setOwner(bow, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(bow, 20_000);
+        // 疾弦把间隔压到 20×(1-0.45)≈11 tick —— 正好落在旧的 12 tick 抑制窗口里
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(bow,
+                com.mcstudio.weaponspirit.evolution.Perk.QUICK_DRAW, 0.45D);
+        player.getInventory().setItem(0, bow);
+        player.getInventory().selected = 0;
+        player.getInventory().add(new ItemStack(Items.ARROW, 64));
+        // 打开连发开关
+        player.getPersistentData().putBoolean("life_rapid_fire", true);
+
+        ItemStack held = player.getInventory().getItem(0);
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        // 直接把“下一次可以出箭”的冷却归零，模拟已经拉满弓
+        for (int i = 0; i < 40; i++) {
+            state.nextBowTick = 0L;
+            com.mcstudio.weaponspirit.event.LifeEvents.rapidFireStepForTest(player, held);
+        }
+
+        var arrows = level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class,
+                player.getBoundingBox().inflate(8.0D), a -> a.getOwner() == player);
+        check(arrows.size() >= 2,
+                "[RAPID] 连发必须持续出箭（不能一发之后哑火），实际 " + arrows.size() + " 支");
+        helper.succeed();
+    }
+
+    /**
+     * 大招的耐久结算：不允许耗碎时，即使只剩 5 点耐久也必须留 1 点；
+     * 允许耗碎时才压到上限（走残片流程）。
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void ultimateDurabilityClampRules(GameTestHelper helper) {
+        int max = 300;
+        // 满耐久 + 50% 消耗 → 150，永远不会“直接毁坏”
+        check(com.mcstudio.weaponspirit.evolution.UltimateManager.ultimateDamageAfter(0, max, 1.0D, false)
+                        == 150, "[ULT] 满耐久放一次大招应扣一半");
+        // 只剩 5 点耐久 + 50% 消耗 → 必须夹到 max-1（留 1 点），不能到 max
+        int next = com.mcstudio.weaponspirit.evolution.UltimateManager.ultimateDamageAfter(
+                max - 5, max, 1.0D, false);
+        check(next == max - 1, "[ULT] 不允许耗碎时必须至少留 1 点，实际 " + next + " / " + max);
+        // 配置允许耗碎时才允许到 max
+        check(com.mcstudio.weaponspirit.evolution.UltimateManager.ultimateDamageAfter(
+                max - 5, max, 1.0D, true) == max, "[ULT] 允许耗碎时才会到上限");
+        // 「节能」词条把消耗压到 20%：300 × 0.5 × 0.2 = 30
+        check(com.mcstudio.weaponspirit.evolution.UltimateManager.ultimateDamageAfter(0, max, 0.2D, false)
+                        == 30, "[ULT] 节能词条必须真的减少消耗");
+        helper.succeed();
+    }
 }

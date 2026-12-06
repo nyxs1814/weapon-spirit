@@ -264,6 +264,15 @@ public final class LifeEvents {
         }
     }
 
+    /**
+     * 服务端正在替玩家放箭（连发）。
+     *
+     * <p>连发时我们直接调 {@code BowItem.releaseUsing}，它会**同步**触发 {@code ArrowLooseEvent}。
+     * 而 {@link #onArrowLoose} 里的“抑制窗口”本来是为了挡掉客户端松手时补发的那支废箭 ——
+     * 如果不加这个标记，连发自己也会被挡住（表现就是一发之后再也不射了）。</p>
+     */
+    private static boolean autoFiring;
+
     /** 自动连击自己发起的攻击：标记期间不把 AttackEntityEvent 当成“玩家手动攻击”。 */
     private static boolean autoComboSwinging;
 
@@ -417,11 +426,35 @@ public final class LifeEvents {
         if (elapsed < Math.max(1, interval)) {
             return;
         }
+        fireOneRapidArrow(player, bow, now, interval);
+    }
+
+    /**
+     * 连发的「放一箭」。
+     *
+     * <p>{@code autoFiring} 保证这一箭不会被 {@link #onArrowLoose} 的抑制窗口挡掉；
+     * 抑制窗口本身仍然写给客户端，用来吃掉它松手时补发的那支废箭。</p>
+     */
+    private static void fireOneRapidArrow(ServerPlayer player, ItemStack bow, long now, int interval) {
+        LifeRuntime.State state = LifeRuntime.of(player);
         state.nextBowTick = now + Math.max(1, interval);
-        bow.getItem().releaseUsing(bow, player.level(), player, 0);
+        autoFiring = true;
+        try {
+            bow.getItem().releaseUsing(bow, player.level(), player, 0);
+        } finally {
+            autoFiring = false;
+        }
         realignFreshArrows(player);
-        // 服务端替玩家放箭后，客户端仍以为自己还在拉弓；等它松手时会再发一次最小蓄力的废箭，掐掉
         player.getPersistentData().putLong(PD_BOW_SUPPRESS, now + 12L);
+    }
+
+    /**
+     * 仅供自动化测试/排查：不要求玩家正在拉弓，直接走一次「连发放一箭」。
+     */
+    public static void rapidFireStepForTest(ServerPlayer player, ItemStack bow) {
+        fireOneRapidArrow(player, bow, player.level().getGameTime(),
+                LifeHelper.bowDrawTicks(Math.min(1.5D, PerkSet.total(bow, Perk.QUICK_DRAW)),
+                        LifeConfig.rapidFireTicks()));
     }
 
     /**
@@ -1290,11 +1323,14 @@ public final class LifeEvents {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.getEntity().level().isClientSide) {
             return;
         }
-        // 连发/拉弓加速自己放箭后的 4 tick 内，原版还会补一发最小蓄力的废箭 —— 掐掉
-        long suppressUntil = player.getPersistentData().getLong(PD_BOW_SUPPRESS);
-        if (suppressUntil > 0L && player.level().getGameTime() < suppressUntil) {
-            event.setCanceled(true);
-            return;
+        // 连发/拉弓加速自己放箭后的十几 tick 内，原版还会补一发最小蓄力的废箭 —— 掐掉。
+        // 注意：**自己放的那一箭不能掐**（autoFiring），否则连发会一发之后就哑火。
+        if (!autoFiring) {
+            long suppressUntil = player.getPersistentData().getLong(PD_BOW_SUPPRESS);
+            if (suppressUntil > 0L && player.level().getGameTime() < suppressUntil) {
+                event.setCanceled(true);
+                return;
+            }
         }
         ItemStack bow = event.getBow();
         if (!LifeHelper.isLifeWeapon(bow)) {

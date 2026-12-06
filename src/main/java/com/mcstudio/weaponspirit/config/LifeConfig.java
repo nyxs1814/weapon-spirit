@@ -171,7 +171,7 @@ public final class LifeConfig {
         ULT_CHARGE_TICKS = b.comment("大招蓄力时长（tick，8 = 0.4 秒；0 = 瞬发）")
                 .defineInRange("chargeTicks", 8, 0, 60);
         ULT_DURABILITY_BREAK = b.comment("大招消耗耐久时是否允许把武器耗碎（true = 会碎成残片，false = 至少留 1 点耐久）")
-                .define("enableDurabilityBreak", true);
+                .define("enableDurabilityBreak", false);
         b.pop();
 
         b.comment("成长曲线").push("growth");
