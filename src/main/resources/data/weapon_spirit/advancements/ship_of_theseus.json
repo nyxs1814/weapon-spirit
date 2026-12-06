@@ -1,0 +1,23 @@
+{
+  "parent": "weapon_spirit:restored",
+  "display": {
+    "icon": {
+      "item": "weapon_spirit:spirit_transfer_table"
+    },
+    "title": {
+      "translate": "advancements.weapon_spirit.ship_of_theseus.title"
+    },
+    "description": {
+      "translate": "advancements.weapon_spirit.ship_of_theseus.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

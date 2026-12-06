@@ -111,5 +111,7 @@
   "msg.weapon_spirit.transfer.no_target": "Put a sword, bow, crossbow or trident on the right.",
   "msg.weapon_spirit.transfer.target_awake": "The weapon on the right already has a spirit.",
   "msg.weapon_spirit.transfer.same_weapon": "Both sides hold the same weapon.",
-  "msg.weapon_spirit.transfer.no_medium": "Put one Soul Essence (or Humanity) in the middle."
+  "msg.weapon_spirit.transfer.no_medium": "Put one Soul Essence (or Humanity) in the middle.",
+  "advancements.weapon_spirit.ship_of_theseus.title": "Ship of Theseus",
+  "advancements.weapon_spirit.ship_of_theseus.description": "Move a spirit into a brand new vessel at the Spirit Transfer Table."
 }

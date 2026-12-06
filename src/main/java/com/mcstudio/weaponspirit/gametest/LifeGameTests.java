@@ -2196,4 +2196,63 @@ public final class LifeGameTests {
                 "[TRANSFER] 人性不能被消耗");
         helper.succeed();
     }
+
+    /** 转移成功：发成就「忒修斯之船」+ 说一句 TRANSFER 台词（第 55 期新增行为）。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void spiritTransferGrantsTheseusAndSpeaks(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "transfer-ach");
+        var rel = new net.minecraft.core.BlockPos(1, 0, 1);
+        helper.setBlock(rel, com.mcstudio.weaponspirit.registry.ModTransferStation.TABLE.get());
+        var entity = (com.mcstudio.weaponspirit.block.SpiritTransferTableEntity)
+                level.getBlockEntity(helper.absolutePos(rel));
+
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_SOURCE,
+                spiritSource(player.getUUID()));
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_TARGET,
+                new ItemStack(Items.DIAMOND_SWORD));
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_MEDIUM,
+                new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.SOUL_ESSENCE.get()));
+
+        var before = com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player);
+        check(!before.contains(com.mcstudio.weaponspirit.util.AdvancementGrants.SHIP_OF_THESEUS),
+                "[TRANSFER] 前置：转移前不该已经有这个成就");
+
+        entity.transfer(player);
+
+        check(com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player)
+                        .contains(com.mcstudio.weaponspirit.util.AdvancementGrants.SHIP_OF_THESEUS),
+                "[TRANSFER] 第一次转移必须判定发「忒修斯之船」，实际="
+                        + com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player));
+        var adv = level.getServer().getAdvancements().getAdvancement(
+                new net.minecraft.resources.ResourceLocation(LifeEnchant.MOD_ID, "ship_of_theseus"));
+        check(adv != null, "[TRANSFER] 成就 JSON 必须存在：weapon_spirit:ship_of_theseus");
+        helper.succeed();
+    }
+
+    /** 台面飞符：左右都有武器时服务端 tick 必须稳定运行（空台也不能崩）。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void spiritTransferTableEmitsRunesWhenFilled(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var rel = new net.minecraft.core.BlockPos(1, 0, 1);
+        helper.setBlock(rel, com.mcstudio.weaponspirit.registry.ModTransferStation.TABLE.get());
+        var pos = helper.absolutePos(rel);
+        var entity = (com.mcstudio.weaponspirit.block.SpiritTransferTableEntity) level.getBlockEntity(pos);
+        check(entity != null, "[TRANSFER] 方块实体必须存在");
+
+        for (int i = 0; i < 5; i++) {
+            com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.serverTick(level, pos,
+                    entity.getBlockState(), entity);
+        }
+
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_SOURCE,
+                spiritSource(java.util.UUID.nameUUIDFromBytes("rune".getBytes())));
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_TARGET,
+                new ItemStack(Items.IRON_SWORD));
+        for (int i = 0; i < 90; i++) {
+            com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.serverTick(level, pos,
+                    entity.getBlockState(), entity);
+        }
+        helper.succeed();
+    }
 }

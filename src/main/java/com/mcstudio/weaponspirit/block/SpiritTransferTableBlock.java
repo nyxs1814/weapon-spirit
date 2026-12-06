@@ -43,6 +43,15 @@ public class SpiritTransferTableBlock extends Block implements EntityBlock {
         return new SpiritTransferTableEntity(pos, state);
     }
 
+    /** 只有服务端需要 tick（飞符表现）。 */
+    @Override
+    public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        return level.isClientSide ? null
+                : (lvl, pos, st, be) -> SpiritTransferTableEntity.serverTick(lvl, pos, st,
+                        (SpiritTransferTableEntity) be);
+    }
+
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                  InteractionHand hand, BlockHitResult hit) {

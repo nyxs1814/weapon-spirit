@@ -31,6 +31,8 @@ public final class AdvancementGrants {
     public static final String JESUS_AND_JUDAS = "jesus_and_judas";
     /** 隐藏线终局：灵魂充盈下用染血之枪击杀末影龙。 */
     public static final String ZARATHUSTRA = "zarathustra";
+    /** 灵体转移台：第一次把器灵搬进新武器。 */
+    public static final String SHIP_OF_THESEUS = "ship_of_theseus";
     /** 隐藏：用弓近战击杀末影人，第一次获得「末影猎杀者」。 */
     public static final String END_HUNTER = "end_hunter";
 

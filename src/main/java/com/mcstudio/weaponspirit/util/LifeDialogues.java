@@ -55,6 +55,8 @@ public final class LifeDialogues {
         YANDERE_DETECT(1.0, 1200),
         YANDERE_BLOCK(1.0, 200),
         YANDERE_DESTROY(1.0, 0),
+        /** 灵体转移台：灵体从旧武器搬进新武器的那一刻（必发）。 */
+        TRANSFER(1.0, 0),
         ;
 
         private final double chance;
@@ -915,6 +917,33 @@ public final class LifeDialogues {
         put(HIGH, LifePersona.YANDERE, Cat.FISH,
                 "亲爱的盯着浮标发呆的侧脸，真让人百看不厌，好想就这样和 Darling 过一辈子呢~",
                 "水面下有鱼儿咬钩了哦，吾爱，不过我的视线可一刻都舍不得离开你。");
+
+        // ---------------- 灵体转移台（第 55 期） ----------------
+        put(LOW, LifePersona.TAUNT, Cat.TRANSFER,
+                "哈？这就是新身体？手感比刚才那把破烂强那么一丁点吧，杂鱼总算干了件人事！",
+                "喂，随便把本小姐塞进新武器里，要是用着不顺手我可要发脾气了啊！");
+        put(HIGH, LifePersona.TAUNT, Cat.TRANSFER,
+                "这、这就是帮我准备的新身体吗？比以前更轻巧更锋利了……哼，算主、主人有心了！",
+                "新躯壳的感觉还不赖嘛……那个，亲爱的，不管变成什么样子，我都会一直陪着你的！");
+        put(LOW, LifePersona.SUNNY, Cat.TRANSFER,
+                "哇塞，这就是我的新身体吗？亮闪闪的真气派，伙伴你的手艺太棒啦！",
+                "活动一下筋骨——嘿咻！新武器用起来超顺手的，咱们快去试试锋芒吧，伙伴！");
+        put(HIGH, LifePersona.SUNNY, Cat.TRANSFER,
+                "这就是主人为我挑选的新身体吗？好温暖、好有力量！谢谢您一直这么疼我，主人！",
+                "不管是旧武器还是新身体，只要能被主人握在手心里，我就永远是最幸福的器灵！");
+        put(LOW, LifePersona.COLD, Cat.TRANSFER,
+                "这就是新的容器吗？质地与平衡感尚可，勉强能承载我的力量，持有者。",
+                "意识同步完成……新躯壳的契合度不错，可以继续行动了，你。");
+        put(HIGH, LifePersona.COLD, Cat.TRANSFER,
+                "这就是吾主为我重塑的全新圣躯吗？漆黑的魔力正在新刃中沸腾……感谢您的恩赐，Master！",
+                "即便更换了无数具躯壳，我的灵魂早已与吾主绑定。这副新身体，定将为您斩尽一切障碍！");
+        put(LOW, LifePersona.YANDERE, Cat.TRANSFER,
+                "哎呀呀，这就是给我准备的新身体吗？小可爱还真舍得花心思呢~",
+                "新武器锋利了不少呢……这样一来，就能更轻松地帮小家伙清理掉讨厌的东西了哦？");
+        put(HIGH, LifePersona.YANDERE, Cat.TRANSFER,
+                "这就是亲爱的亲手为我换上的新身体吗？上面还残留着你指尖的温度呢，好喜欢♡",
+                "无论吾爱把我放进哪一把武器里，我的灵魂都永远只属于Darling一个人……再也逃不掉了哦♡");
+
         put(HIGH, LifePersona.YANDERE, Cat.ANVIL,
                 "亲爱的亲手把我修复好了呢……好幸福，我再也不会轻易离开 Darling 了。",
                 "……谢谢吾爱愿意为我倾注这么多心血，我最爱、最爱亲爱的了♡");

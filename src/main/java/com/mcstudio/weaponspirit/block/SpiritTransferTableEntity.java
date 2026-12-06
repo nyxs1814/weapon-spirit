@@ -95,6 +95,21 @@ public class SpiritTransferTableEntity extends BaseContainerBlockEntity {
             stack.setCount(getMaxStackSize());
         }
         setChanged();
+        syncToClient();
+    }
+
+    /**
+     * 把「槽里有什么」立刻同步给客户端。
+     *
+     * <p>台面上悬浮的武器是客户端渲染的，只读方块实体自己的数据；
+     * 菜单同步走的是客户端那份占位容器，不会回写方块实体 ——
+     * 所以服务端每次改槽位都要主动推一次，否则取下武器后贴图不消失（用户报的 bug）。</p>
+     */
+    private void syncToClient() {
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
     }
 
     @Override
@@ -200,6 +215,50 @@ public class SpiritTransferTableEntity extends BaseContainerBlockEntity {
         return level != null && glowing(level.getGameTime());
     }
 
+    // ------------------------------------------------------------------ 每 tick 表现
+
+    /** 飞符进度（0..1 循环），只走服务端。 */
+    private int runeSeq;
+
+    /** 台面上有左右两把武器时：符文不断从左武器处涌现，缓慢飞进右武器后消失。 */
+    public static void serverTick(net.minecraft.world.level.Level level, BlockPos pos, BlockState state,
+                                  SpiritTransferTableEntity entity) {
+        if (!(level instanceof ServerLevel server)) {
+            return;
+        }
+        if (entity.getItem(SLOT_SOURCE).isEmpty() || entity.getItem(SLOT_TARGET).isEmpty()) {
+            entity.runeSeq = 0;
+            return;
+        }
+        entity.runeSeq++;
+        if (entity.runeSeq % 2 != 0) {
+            return;
+        }
+        double cx = pos.getX() + 0.5D;
+        double cy = pos.getY() + 0.95D;
+        double cz = pos.getZ() + 0.5D;
+        double fromX = cx - 0.285D;
+        double toX = cx + 0.285D;
+
+        // 主路径：从左武器飘向右武器，中段略微抬升 + 绕轴螺旋
+        double p = (entity.runeSeq % 80) / 80.0D;
+        double x = fromX + (toX - fromX) * p;
+        double y = cy + Math.sin(p * Math.PI) * 0.22D;
+        double swirl = 0.16D * Math.sin(p * Math.PI);
+        double ang = p * Math.PI * 4.0D;
+        server.sendParticles(ParticleTypes.ENCHANT,
+                x + Math.cos(ang) * swirl, y + 0.05D, cz + Math.sin(ang) * swirl,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+
+        // 左武器四周持续涌现（每 6 次一波，避免刷屏）
+        if (entity.runeSeq % 6 == 0) {
+            double a = entity.runeSeq * 0.7D;
+            server.sendParticles(ParticleTypes.ENCHANT,
+                    fromX + Math.cos(a) * 0.22D, cy + 0.12D + Math.sin(a * 1.7D) * 0.1D,
+                    cz + Math.sin(a) * 0.22D, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+    }
+
     // ------------------------------------------------------------------ 一次转移
 
     /**
@@ -233,6 +292,14 @@ public class SpiritTransferTableEntity extends BaseContainerBlockEntity {
         setChanged();
         ignite(serverLevel.getGameTime());
         playEffects(serverLevel, player);
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            // 首次成功：成就「忒修斯之船」
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grant(serverPlayer,
+                    com.mcstudio.weaponspirit.util.AdvancementGrants.SHIP_OF_THESEUS);
+            // 器灵搬完家要说一句（人格台词，必发）
+            com.mcstudio.weaponspirit.event.LifeEvents.forceSpeak(serverPlayer, moved,
+                    com.mcstudio.weaponspirit.util.LifeDialogues.Cat.TRANSFER);
+        }
         return SpiritTransferLogic.Result.OK;
     }
 
