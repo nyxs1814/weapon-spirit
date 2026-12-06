@@ -2317,9 +2317,13 @@ public final class LifeEvents {
         }
         // 被禁用的武器杀敌数更高 → 允许使用，只留一句“让步”台词（60 秒冷却）
         if (LifeGuard.outranks(LifeHelper.kills(used), LifeHelper.kills(yandere))) {
+            // 让步台词 + 动作栏共用 20 秒冷却（YANDERE_YIELD 的 cooldownTicks），免得每次挥砍刷屏
+            boolean allowed = notOnCooldown(player, LifeDialogues.Cat.YANDERE_YIELD);
             forceSpeak(player, yandere, LifeDialogues.Cat.YANDERE_YIELD);
-            actionBar(player, yandere, "「" + used.getHoverName().getString() + "」更强，这次放过你",
-                    ChatFormatting.GRAY);
+            if (allowed) {
+                actionBar(player, yandere, "「" + used.getHoverName().getString() + "」更强，这次放过你",
+                        ChatFormatting.GRAY);
+            }
             com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
                     com.mcstudio.weaponspirit.util.AdvancementGrants.YANDERE_OUTRANKED);
             return false;
@@ -2342,6 +2346,13 @@ public final class LifeEvents {
         actionBar(player, yandere, "不许用「" + used.getHoverName().getString() + "」（警告 "
                 + force + "/" + (FORCE_LIMIT - 1) + "）", ChatFormatting.DARK_PURPLE);
         return true;
+    }
+
+    /** 该台词现在是否不在冷却里（只读判断，用于让动作栏和台词同步）。 */
+    private static boolean notOnCooldown(ServerPlayer player, LifeDialogues.Cat cat) {
+        CompoundTag cooldowns = player.getPersistentData().getCompound(PD_COOLDOWN);
+        String key = cat.name();
+        return !cooldowns.contains(key) || player.level().getGameTime() >= cooldowns.getLong(key);
     }
 
     /** 病娇的关键反馈：动作栏一行，避免被聊天刷屏盖掉。 */

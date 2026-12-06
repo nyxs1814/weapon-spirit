@@ -46,7 +46,8 @@ public final class LifeDialogues {
         EVOLVE(1.0, 0),
         ULTIMATE(1.0, 0),
         HUMANITY_RESTORE(1.0, 0),
-        YANDERE_YIELD(1.0, 0),
+        /** 病娇让步（对方武器更强）：20 秒冷却，否则每次挥砍都会重复同一句。 */
+    YANDERE_YIELD(1.0, 400),
         EVOLVE_HINT(0.35, 400),
         ULTIMATE_CAST(1.0, 0),
         RETURN_DROP(1.0, 0),
