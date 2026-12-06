@@ -322,7 +322,7 @@ public class LifePanelScreen extends Screen {
         graphics.fill(left - 6, top - 6, left - 4, panelBottom - 2, glow);
         graphics.fill(left + panelWidth + 4, top - 6, left + panelWidth + 6, panelBottom - 2, glow);
 
-        graphics.drawString(this.font, "生命 · 词条面板", left, top - 2, accent);
+        graphics.drawString(this.font, "器灵 · 词条面板", left, top - 2, accent);
         graphics.drawString(this.font,
                 "击杀 " + kills + " · 阶段 " + stage + "「" + stageName + "」 · 等级 " + level,
                 left, top + 12, text);

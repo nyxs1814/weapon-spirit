@@ -91,14 +91,11 @@ public final class LifeWorldEvents {
             return;
         }
         if (!LifeHelper.isAwakened(stack)) {
-            /*
-             * 觉醒 = 「2 级附魔状态下」累计 100 杀（1 级期间的击杀不计入，见 LifeHelper.TAG_KILLS_LV2）。
-             * 所以缺什么要说准：没到 2 级 → 缺魔力；到了 2 级 → 缺（2 级状态下的）鲜血。
-             */
-            boolean maxLevel = LifeHelper.level(stack) >= 2;
-            String key = maxLevel
-                    ? "tooltip.weapon_spirit.dormant"
-                    : "tooltip.weapon_spirit.dormant_mana";
+            // 百杀 = 鲜血已足；还差的是「魔力」（二级附魔）
+            boolean bloodEnough = LifeHelper.kills(stack) >= LifeHelper.AWAKEN_KILLS;
+            String key = bloodEnough
+                    ? "tooltip.weapon_spirit.dormant_mana"
+                    : "tooltip.weapon_spirit.dormant_both";
             event.getToolTip().add(Component.translatable(key)
                     .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
             // 觉醒前只有“不显示的数值提升”：击杀数 / 成长 / 阶段一律不显示

@@ -49,6 +49,10 @@ public final class LifeCommands {
                 .then(Commands.literal("kills")
                         .then(Commands.argument("value", IntegerArgumentType.integer(0))
                                 .executes(ctx -> setKills(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "value")))))
+                .then(Commands.literal("killslv2")
+                        .then(Commands.argument("value", IntegerArgumentType.integer(0))
+                                .executes(ctx -> setKillsLv2(ctx.getSource(),
+                                        IntegerArgumentType.getInteger(ctx, "value")))))
                 .then(Commands.literal("points")
                         .then(Commands.argument("value", DoubleArgumentType.doubleArg(0.0D))
                                 .executes(ctx -> setPoints(ctx.getSource(), DoubleArgumentType.getDouble(ctx, "value")))))
@@ -342,11 +346,13 @@ public final class LifeCommands {
         double percent = LifeGrowth.bonusPercent(points, yandere) * (LifeHelper.level(stack) >= 2 ? 2.0D : 1.0D);
         ServerPlayer self = source.getPlayerOrException();
         String text = String.format(Locale.ROOT,
-                "等级=%d 觉醒=%s 性格=%s 杀敌=%d 有效进度=%.1f 加成=%.1f%% 主人=%s 强用=%d 挡刀=%d 狂热=%s 溢出=%.1f",
+                "等级=%d 觉醒=%s 性格=%s 杀敌=%d 觉醒计数=%d/%d 有效进度=%.1f 加成=%.1f%% 主人=%s 强用=%d 挡刀=%d 狂热=%s 溢出=%.1f",
                 LifeHelper.level(stack),
                 LifeHelper.isAwakened(stack) ? "是" : "否",
                 persona == null ? "未觉醒" : persona.zhName(),
                 LifeHelper.kills(stack),
+                LifeHelper.killsLv2(stack),
+                LifeHelper.AWAKEN_KILLS,
                 points,
                 percent,
                 LifeHelper.owner(stack) == null ? "无" : LifeHelper.ownerName(stack),
@@ -366,8 +372,23 @@ public final class LifeCommands {
         }
         LifeHelper.setKills(stack, value);
         LifeHelper.setPoints(stack, value);
+        // 觉醒只看「2 级状态下」的击杀数，所以这里一起写，否则调完杀敌数还是不会觉醒
+        LifeHelper.setKillsLv2(stack, value);
         LifeHelper.setForceCount(stack, 0);
-        source.sendSuccess(() -> Component.literal("杀敌数设为 " + value), false);
+        source.sendSuccess(() -> Component.literal("杀敌数设为 " + value + "（含觉醒计数）"), false);
+        return 1;
+    }
+
+    /** 只改「2 级状态下的击杀数」（觉醒判定用的那个）。 */
+    private static int setKillsLv2(CommandSourceStack source, int value)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ItemStack stack = held(source);
+        if (!LifeHelper.isLifeWeapon(stack)) {
+            source.sendFailure(Component.literal("主手不是器灵武器"));
+            return 0;
+        }
+        LifeHelper.setKillsLv2(stack, value);
+        source.sendSuccess(() -> Component.literal("觉醒计数（2 级击杀）设为 " + value), false);
         return 1;
     }
 
