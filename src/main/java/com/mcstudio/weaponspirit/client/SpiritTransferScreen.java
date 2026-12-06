@@ -53,9 +53,13 @@ public class SpiritTransferScreen extends AbstractContainerScreen<SpiritTransfer
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        // 背景贴图（176×166，左上角对齐）
-        graphics.blit(TEXTURE, this.leftPos, this.topPos, 0, 0,
-                this.imageWidth, this.imageHeight, 256, 256);
+        /*
+         * 关键：必须用带「纹理实际尺寸」的 9 参数 blit。
+         * 7 参数版本假定贴图是 256×256，而我们的 GUI 图是 176×166 ——
+         * 用错版本会让 UV 按 256/166 缩放，整张背景被放大并偏移（用户看到的“比例失调”）。
+         */
+        graphics.blit(TEXTURE, this.leftPos, this.topPos, 0.0F, 0.0F,
+                this.imageWidth, this.imageHeight, this.imageWidth, this.imageHeight);
 
         // 三个槽位自己画框：坐标 = 菜单里的槽位坐标，保证永远对齐
         for (int i = 0; i < SpiritTransferTableEntity.SIZE; i++) {
