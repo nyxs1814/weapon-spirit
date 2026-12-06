@@ -1,7 +1,7 @@
 # CurseForge release copy — Weapon Spirit
 
 > Ready-to-paste English text for the CurseForge project page.
-> Build: `build/libs/weapon_spirit-0.3.1-forge-1.20.1.jar` · Minecraft 1.20.1 · Forge 47.3.0
+> Build: `build/libs/weapon_spirit-0.3.1.1-forge-1.20.1.jar` · Minecraft 1.20.1 · Forge 47.3.0
 
 ---
 

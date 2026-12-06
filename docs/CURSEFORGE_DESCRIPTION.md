@@ -2,7 +2,7 @@
 
 > 两版正文，任选一版粘贴到 **Description（项目页正文）**；也可英文在前、中文在后一起贴。
 > 摘要（Summary 一栏）见每版开头那句 one-liner。
-> 版本：`0.3.1` · Minecraft 1.20.1 · Forge 47.3.0 · Java 17
+> 版本：`0.3.1.1` · Minecraft 1.20.1 · Forge 47.3.0 · Java 17
 
 ---
 

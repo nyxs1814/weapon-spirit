@@ -1,7 +1,7 @@
 # 工程交接文档（交给下一位 AI / 开发者）
 
 > 工程名：**附魔：器灵 / Weapon Spirit**
-> modId：`weapon_spirit`　版本：`0.3.1`
+> modId：`weapon_spirit`　版本：`0.3.1.1`
 > 平台：**Minecraft 1.20.1 · Forge 47.3.0**（official mappings）
 > Java 包：`com.mcstudio.weaponspirit`
 > 作者：Nyarlathotepous　许可证：MIT
@@ -15,7 +15,7 @@ cd <你的工程目录>
 
 # 构建（JDK 见第 2 节）
 cmd /c "gradlew.bat build --console=plain > .bootstrap\build.log 2>&1"
-# 产物：build/libs/weapon_spirit-0.3.1-forge-1.20.1.jar
+# 产物：build/libs/weapon_spirit-0.3.1.1-forge-1.20.1.jar
 
 # 单元测试（78 个）
 cmd /c "gradlew.bat test --console=plain"
