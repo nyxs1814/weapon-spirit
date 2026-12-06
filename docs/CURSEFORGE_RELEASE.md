@@ -1,7 +1,7 @@
 # CurseForge release copy — Weapon Spirit
 
 > Ready-to-paste English text for the CurseForge project page.
-> Build: `build/libs/weapon_spirit-0.3.1.beta-forge-1.20.1.jar` · Minecraft 1.20.1 · Forge 47.3.0
+> Build: `build/libs/weapon_spirit-0.3.1-forge-1.20.1.jar` · Minecraft 1.20.1 · Forge 47.3.0
 
 ---
 
@@ -29,10 +29,12 @@ unlock a signature ultimate you can cast with a key.
 
 ---
 
-## Changelog (0.3.1-beta — preview)
+## Changelog (0.3.1 — release)
+
+> 完整中英对照见 `CHANGELOG_0.3.1_RELEASE.md`；下面这段是给 CurseForge 文件字段用的精简版。
 
 ```
-0.3.1-beta  (preview)
+0.3.1  (release)
 
 Fixes
 - Yandere bow ultimate: black hole reverted to a fixed-distance trigger at cast time
@@ -116,7 +118,7 @@ choose **Significant** — the majority of the code was AI-assisted.
 | Project name | title | `Weapon Spirit` |
 | Summary | one line under the title (preview card) | the one-sentence summary above |
 | Description | the **project page body** ("About This Project") | intro + feature highlights + AI disclosure + license + credits |
-| Changelog | per-file field shown under the download | the `0.3.1-beta` changelog block above |
+| Changelog | per-file field shown under the download | the `0.3.1` changelog block above |
 
 The Description editor **is** the body — it accepts Markdown (or the WYSIWYG toggle) and is what readers
 scroll through on the project page. Screenshots and videos are attached separately in the project gallery,
@@ -124,14 +126,14 @@ not pasted inside the description.
 
 ---
 
-## GitHub Release notes (v0.3.1-beta)
+## GitHub Release notes (v0.3.1)
 
-Use this when creating a GitHub Release (tag `v0.3.1-beta`, attach
-`weapon_spirit-0.3.1.beta-forge-1.20.1.jar`). GitHub Releases are aimed at developers and modpack
+Use this when creating a GitHub Release (tag `v0.3.1`, attach
+`weapon_spirit-0.3.1-forge-1.20.1.jar`). GitHub Releases are aimed at developers and modpack
 authors; CurseForge is where players download.
 
 ```markdown
-## Weapon Spirit v0.3.1-beta
+## Weapon Spirit v0.3.1
 
 First public preview: a living weapon enchantment for Minecraft 1.20.1 (Forge 47.3.0).
 

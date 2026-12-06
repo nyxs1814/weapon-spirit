@@ -36,7 +36,7 @@ public final class EvolutionManager {
     private static final int REROLLS_PER_CHOICE = 3;
     private static final int REROLL_CAP = 9;
 
-    private record Offer(UUID weaponId, List<PerkSet.Instance> options, boolean epic) {
+    private record Offer(UUID weaponId, List<PerkSet.Instance> options, boolean epic, boolean fate) {
     }
 
     private static final Map<UUID, Offer> OFFERS = new HashMap<>();
@@ -98,7 +98,7 @@ public final class EvolutionManager {
                         : java.util.Set.of();
         List<PerkSet.Instance> options = PerkSet.rollOptions(count, weapon.getItem() instanceof BowItem,
                 player.getRandom(), fate, epic ? Perk.Rarity.EPIC : Perk.Rarity.COMMON, ultimateUnlocked, excluded);
-        OFFERS.put(player.getUUID(), new Offer(LifeHelper.weaponId(weapon), options, epic));
+        OFFERS.put(player.getUUID(), new Offer(LifeHelper.weaponId(weapon), options, epic, fate));
         // 每次开启新的选择：重掷次数 +3（没用完的累积到下次），上限 9
         int bank = bankForNewChoice(PerkSet.getInt(weapon, PerkSet.TAG_REROLLS));
         PerkSet.setInt(weapon, PerkSet.TAG_REROLLS, bank);
@@ -197,6 +197,13 @@ public final class EvolutionManager {
         }
         PerkSet.Instance chosen = offer.options().get(index - 1);
         PerkSet.add(weapon, chosen.perk(), chosen.value());
+        /*
+         * 「命运偏爱」是一次性的：它让**这一次**选择多一个选项（且数值更好），
+         * 选完就消耗掉，不能一直白嫖第 4 个选项（用户报的 bug）。
+         */
+        if (offer.fate()) {
+            PerkSet.removeOne(weapon, Perk.FATE);
+        }
         if (offer.epic()) {
             PerkSet.setInt(weapon, PerkSet.TAG_EPIC_TOKENS,
                     Math.max(0, PerkSet.getInt(weapon, PerkSet.TAG_EPIC_TOKENS) - 1));
@@ -309,7 +316,7 @@ public final class EvolutionManager {
                 case QUICK_DRAW -> "拉弓速度 +" + pct;
                 case PENETRATE -> "命中后削减敌人 "
                         + String.format(Locale.ROOT, "%.2f", v) + " 秒无敌帧";
-                case FATE -> "下次进化多一个选项，且数值更好";
+                case FATE -> "下一次进化多一个选项、数值更好；选完即消耗";
                 case ULT_COST -> "大招耐久消耗 -" + pct;
                 case ULT_CD -> "大招冷却 -" + pct;
                 case GUARD -> "手持时受到伤害 -" + pct;

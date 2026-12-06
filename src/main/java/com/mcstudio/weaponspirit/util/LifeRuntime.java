@@ -27,8 +27,6 @@ public final class LifeRuntime {
         public long nextMeleeTick;
     /** 连发模式下下一次可以出箭的时刻。 */
     public long nextBowTick;
-    /** 非连发时：本次拉弓是否已经由疾弦自动放出一箭（松手才复位）。 */
-    public boolean quickDrawFired;
         /** 玩家自己砍出去的上一刀（用于避让，避免和原版按住左键的自动攻击叠成双倍伤害）。 */
         public long lastManualAttackTick = Long.MIN_VALUE;
 
@@ -41,6 +39,8 @@ public final class LifeRuntime {
         public UUID domainWeaponId;
         /** 「格挡」词条的内置冷却：下次可以生效的游戏刻（0.2 秒 = 4 tick）。 */
         public long nextBlockTick;
+        /** 空挥剑气（词条）的内置冷却：下一次允许打出的游戏刻。 */
+        public long nextSwordWaveTick;
         /** 大招蓄力：结束刻与目标武器 id（0 表示没在蓄力）。 */
         public long chargeEndTick;
         public UUID chargeWeaponId;

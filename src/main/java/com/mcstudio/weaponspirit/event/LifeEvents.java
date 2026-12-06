@@ -376,69 +376,51 @@ public final class LifeEvents {
     }
 
     /**
-     * 弓箭自动化：
-     *  - 拉弓速度词条（QUICK_DRAW）会缩短满蓄力所需时间；
-     *  - 千杀后可按开关进入连发（每 4 tick 强制满蓄力放箭）。
-     * 实现方式是服务端提前调用 releaseUsing，因此不依赖客户端蓄力表现。
+     * 弓箭自动化。
+     *
+     * <p>行为按用户要求分成两种：</p>
+     * <ul>
+     *   <li><b>连发开</b>（且杀敌数够）：按住不放就按间隔自动出箭；</li>
+     *   <li><b>连发关</b>：**完全不介入**，和原版一模一样——按住蓄力、不发射，松手才射出去。
+     *       疾弦（QUICK_DRAW）不再“替玩家放箭”，只在 {@link #onArrowLoose} 里按满蓄力结算威力。</li>
+     * </ul>
      */
     private static void automateBow(ServerPlayer player) {
         if (!player.isUsingItem()) {
-            // 松手（或被打断）→ 允许下一次拉弓再自动放一箭
-            LifeRuntime.of(player).quickDrawFired = false;
             return;
         }
         ItemStack bow = player.getUseItem();
         if (!LifeHelper.isLifeWeapon(bow) || !(bow.getItem() instanceof BowItem)) {
             return;
         }
-        int elapsed = 72000 - player.getUseItemRemainingTicks();
         boolean auto = player.getPersistentData().getBoolean("life_rapid_fire");
         boolean rapid = auto && LifeHelper.kills(bow) >= LifeConfig.rapidFireKills();
-        // 疾弦：上限 150%（用户要求），与连发开关**无关**
+        if (!rapid) {
+            return; // 非连发：交给原版蓄力（用户要求），这里一 tick 都不碰
+        }
+        int elapsed = 72000 - player.getUseItemRemainingTicks();
+        // 疾弦：上限 150%（用户要求），与连发开关无关
         double quick = Math.min(1.5D, PerkSet.total(bow, Perk.QUICK_DRAW));
         long now = player.level().getGameTime();
         LifeRuntime.State state = LifeRuntime.of(player);
 
-        if (rapid) {
-            /*
-             * 连发：保持「正在拉弓」的状态，按冷却间隔出箭。
-             *
-             * 之前每发都 stopUsingItem + 通知客户端松手，结果只能射出一发、之后 isUsingItem 变 false
-             * 再也不进这个分支（表现就是“抽搐一下不射了”）。现在不打断拉弓，只加冷却。
-             */
-            if (now < state.nextBowTick) {
-                return;
-            }
-            int interval = LifeHelper.bowDrawTicks(quick, LifeConfig.rapidFireTicks());
-            if (elapsed < Math.max(1, interval)) {
-                return;
-            }
-            state.nextBowTick = now + Math.max(1, interval);
-            state.quickDrawFired = false;
-            bow.getItem().releaseUsing(bow, player.level(), player, 0);
-            realignFreshArrows(player);
-            return;
-        }
-
-        if (quick <= 0.0D) {
-            return; // 既没连发也没疾弦：交给原版蓄力
-        }
         /*
-         * 只有疾弦：每次拉弓只自动放**一**箭，之后必须松手重按。
-         * 之前每 tick 都可能触发 → 客户端被反复 stop/restart，看起来就是“抽搐”。
+         * 连发：保持「正在拉弓」的状态，按冷却间隔出箭。
+         *
+         * 之前每发都 stopUsingItem + 通知客户端松手，结果只能射出一发、之后 isUsingItem 变 false
+         * 再也不进这个分支（表现就是“抽搐一下不射了”）。现在不打断拉弓，只加冷却。
          */
-        if (state.quickDrawFired) {
+        if (now < state.nextBowTick) {
             return;
         }
-        int required = LifeHelper.bowDrawTicks(quick, 20);
-        if (elapsed < Math.max(1, required)) {
+        int interval = LifeHelper.bowDrawTicks(quick, LifeConfig.rapidFireTicks());
+        if (elapsed < Math.max(1, interval)) {
             return;
         }
-        state.quickDrawFired = true;
+        state.nextBowTick = now + Math.max(1, interval);
         bow.getItem().releaseUsing(bow, player.level(), player, 0);
         realignFreshArrows(player);
-        player.stopUsingItem();
-        com.mcstudio.weaponspirit.net.LifeNetwork.sendStopUse(player);
+        // 服务端替玩家放箭后，客户端仍以为自己还在拉弓；等它松手时会再发一次最小蓄力的废箭，掐掉
         player.getPersistentData().putLong(PD_BOW_SUPPRESS, now + 12L);
     }
 
@@ -486,17 +468,36 @@ public final class LifeEvents {
                 SoundSource.PLAYERS, 0.7F, 1.5F);
     }
 
-    /** 把刚生成（tickCount ≤ 2）的自家箭矢按当前准星重设速度（零散布）。 */
-    private static void realignFreshArrows(ServerPlayer player) {
+    /**
+     * 出箭初速：满蓄力 3.0 格/tick，再乘词条加成（「快速」+「神速」，合计上限 1.4）。
+     *
+     * <p>连射模式下箭是服务端替玩家放的，放完要用 {@link #realignFreshArrows} 把散布清零；
+     * 之前那段写死 `3.0F`，正好把词条的加速**覆盖掉**——这就是“连射不继承初速度”的原因。</p>
+     */
+    public static float arrowLaunchSpeed(ItemStack bow) {
+        double bonus = 0.0D;
+        if (PerkSet.isEnabled(bow, Perk.RAPID)) {
+            bonus += Math.min(0.8D, PerkSet.total(bow, Perk.RAPID));
+        }
+        if (PerkSet.isEnabled(bow, Perk.SWIFT)) {
+            bonus += Math.min(0.6D, PerkSet.total(bow, Perk.SWIFT));
+        }
+        return (float) (3.0D * (1.0D + Math.min(1.4D, bonus)));
+    }
+
+    /** 把刚生成（tickCount ≤ 2）的自家箭矢按当前准星重设速度（零散布，但**保留**词条加速）。 */
+    public static void realignFreshArrows(ServerPlayer player) {
         if (!(player.level() instanceof net.minecraft.server.level.ServerLevel level)) {
             return;
         }
+        ItemStack bow = player.getMainHandItem();
+        float speed = arrowLaunchSpeed(bow);
         Vec3 look = player.getLookAngle().normalize();
         for (net.minecraft.world.entity.projectile.AbstractArrow arrow : level.getEntitiesOfClass(
                 net.minecraft.world.entity.projectile.AbstractArrow.class,
                 player.getBoundingBox().inflate(2.5D),
                 a -> a.getOwner() == player && a.tickCount <= 2)) {
-            arrow.shoot(look.x, look.y, look.z, 3.0F, 0.0F); // 满蓄力速度、零散布
+            arrow.shoot(look.x, look.y, look.z, speed, 0.0F); // 词条加成后的初速、零散布
         }
     }
 
@@ -1301,6 +1302,18 @@ public final class LifeEvents {
         }
         long now = player.level().getGameTime();
         CompoundTag pd = player.getPersistentData();
+        /*
+         * 疾弦（QUICK_DRAW）：现在不再替玩家放箭（非连发时和原版一致，松手才发射），
+         * 改成**松手时按满蓄力结算威力**——蓄力到词条要求的时间就算拉满。
+         * 这样词条依然有用（拉得快），但手感与原版完全一致。
+         */
+        double quick = Math.min(1.5D, PerkSet.total(bow, Perk.QUICK_DRAW));
+        if (quick > 0.0D && event.getCharge() > 0 && event.getCharge() < 20) {
+            int required = LifeHelper.bowDrawTicks(quick, 20);
+            if (event.getCharge() >= Math.max(1, required)) {
+                event.setCharge(20);
+            }
+        }
         pd.putDouble(PD_ARROW_MULT, LifeGrowth.damageMultiplier(LifeHelper.points(bow), LifeHelper.level(bow),
                 LifeHelper.personaOrCold(bow).isYandere()));
         // 弓箭词条快照到玩家身上，等箭矢生成时再搬到箭上
@@ -1414,8 +1427,33 @@ public final class LifeEvents {
     private record RestoreCheck(java.util.UUID weaponId, long expireAt) {
     }
 
+    /** 打在这次“重铸成品”上的标记：玩家从铁砧里取走时据此发成就（比轮询背包可靠）。 */
+    private static final String TAG_RESTORED_PENDING = "life_restored_pending";
+
     private static final java.util.Map<java.util.UUID, RestoreCheck> RESTORE_PENDING =
             new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * 重铸成就的真正触发点：玩家**从铁砧里取走**成品的那一刻。
+     *
+     * <p>之前只靠 {@link #checkPendingRestore} 每秒扫一次背包，遇到“1 个灵魂精粹修出来只剩 1 点耐久”
+     * 的武器时经常还没扫到就被打碎/换手，表现就是“必须修满耐久才给成就”。</p>
+     */
+    @SubscribeEvent
+    public static void onAnvilTaken(net.minecraftforge.event.entity.player.AnvilRepairEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        ItemStack result = event.getOutput();
+        if (result.isEmpty() || !result.hasTag()
+                || !result.getTag().getBoolean(TAG_RESTORED_PENDING)) {
+            return;
+        }
+        result.getTag().remove(TAG_RESTORED_PENDING);
+        RESTORE_PENDING.remove(player.getUUID());
+        com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
+                com.mcstudio.weaponspirit.util.AdvancementGrants.RESTORED);
+    }
 
     private static final java.util.Map<java.util.UUID, Integer> PIERCE_PENDING = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -2055,6 +2093,7 @@ public final class LifeEvents {
                 return;
             }
             restored.getOrCreateTag().putBoolean("life_humanity_ack", true);
+            restored.getOrCreateTag().putBoolean(TAG_RESTORED_PENDING, true);
             if (event.getPlayer() instanceof ServerPlayer anvilPlayer) {
                 java.util.UUID weaponId = LifeHelper.weaponIdOrNull(restored);
                 if (weaponId != null) {
@@ -2084,6 +2123,8 @@ public final class LifeEvents {
                 return;
             }
             restored.getOrCreateTag().putBoolean(TAG_ANVIL_ACK, true);
+            // 取走成品时由 onAnvilTaken 发成就（不依赖每秒扫背包，1 点耐久的成品也不会漏）
+            restored.getOrCreateTag().putBoolean(TAG_RESTORED_PENDING, true);
             // 注意：AnvilUpdateEvent 只是“预览”（摆上材料就触发），真正的敲取在之后。
             // 这里先记下要验证的武器 UUID，下一 tick 确认它真的进了背包再发成就。
             if (event.getPlayer() instanceof ServerPlayer anvilPlayer) {
@@ -2147,14 +2188,16 @@ public final class LifeEvents {
             return;
         }
         for (ItemStack stack : player.getInventory().items) {
-            if (!stack.isEmpty() && check.weaponId().equals(LifeHelper.weaponIdOrNull(stack))) {
+            // 只认真正的武器：残片 / 精粹带着同一份 NBT（含 weaponId），不能拿它们当成“重铸完成”
+            if (!stack.isEmpty() && LifeHelper.isLifeWeapon(stack)
+                    && check.weaponId().equals(LifeHelper.weaponIdOrNull(stack))) {
                 RESTORE_PENDING.remove(player.getUUID());
                 com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
                         com.mcstudio.weaponspirit.util.AdvancementGrants.RESTORED);
                 return;
             }
         }
-        if (player.getOffhandItem().getCount() > 0
+        if (LifeHelper.isLifeWeapon(player.getOffhandItem())
                 && check.weaponId().equals(LifeHelper.weaponIdOrNull(player.getOffhandItem()))) {
             RESTORE_PENDING.remove(player.getUUID());
             com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,

@@ -515,7 +515,8 @@ public final class UltimateField {
             return;
         }
         int count = UltimateNumbers.funnelCount(stage);
-        double perHit = UltimateNumbers.funnelHitDamage(state.domainAttack, stage, count);
+        // 每门炮各自按满 dps 结算（不再除以门数），由下面的“每目标一发”保证不会叠加
+        double perHit = UltimateNumbers.funnelHitDamage(state.domainAttack, stage);
         double range = UltimateNumbers.funnelRange(bow);
         int slowAmp = UltimateNumbers.funnelSlowAmp(stage);
         int debuffTicks = UltimateNumbers.funnelDebuffTicks(stage);
@@ -531,8 +532,8 @@ public final class UltimateField {
         if (targets.isEmpty()) {
             return;
         }
-        for (int i = 0; i < count; i++) {
-            LivingEntity target = targets.get(Math.min(i, targets.size() - 1));
+        for (int i = 0; i < Math.min(count, targets.size()); i++) {
+            LivingEntity target = targets.get(i);
             if (target.distanceToSqr(player) > range * range) {
                 continue;
             }

@@ -95,6 +95,18 @@ public final class LifeNetwork {
                     ctx.get().setPacketHandled(true);
                 })
                 .add();
+        CHANNEL.messageBuilder(SwingPacket.class, 14, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((packet, buffer) -> { })
+                .decoder(buffer -> new SwingPacket())
+                .consumerMainThread((packet, context) -> {
+                    var player = context.get().getSender();
+                    if (player != null) {
+                        // 空挥：客户端打不到实体时才会发这个包（“剑气”词条靠它触发）
+                        com.mcstudio.weaponspirit.evolution.PerkEffects.airSwordWave(player);
+                        context.get().setPacketHandled(true);
+                    }
+                })
+                .add();
         CHANNEL.messageBuilder(PanelRequest.class, 5, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(PanelRequest::encode)
                 .decoder(PanelRequest::decode)
@@ -333,6 +345,21 @@ public final class LifeNetwork {
 
     public static void sendHold(boolean held) {
         CHANNEL.sendToServer(new HoldPacket(held));
+    }
+
+    /** 客户端空挥（左键没打到实体）→ 服务端结算「剑气」词条。 */
+    public static void sendSwing() {
+        CHANNEL.sendToServer(new SwingPacket());
+    }
+
+    /** 空挥包（无载荷，只表示“我挥了一下”）。 */
+    public record SwingPacket() {
+        public static void encode(SwingPacket packet, FriendlyByteBuf buffer) {
+        }
+
+        public static SwingPacket decode(FriendlyByteBuf buffer) {
+            return new SwingPacket();
+        }
     }
 
     public static void sendUltimateRequest() {

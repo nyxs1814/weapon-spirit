@@ -3,63 +3,65 @@
 只保留最近三轮的版本记录（更早的历史在 git / 备份里；当前交付版本见 `build/libs`）。
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-### 修复 · 第 49 期：疾弦解耦 / 幽灵箭 / 病娇弓黑洞标记 / 牵引范围
+### 修复 · 第 53 期：连射继承词条 / 空挥剑气 / 命运偏爱一次性 / 回手成就改回
 
-**A. 非连发模式下疾弦不生效**
-- 上一版为了“关掉自动射击”，把 `automateBow` 整段挡在开关后面，连**疾弦**（独立词条）也一起掐死了。
-- 修法：连发（`life_rapid_fire`）只控制“按满蓄力节奏连发”；**疾弦**在任何模式下都会提前放箭。
+**A. 回手成就改回“只有自己飞回来才发”**
+- 用户要求：自己走过去把武器捡起来属于正常拾取，**不算回手**。
+- 做法：撤掉 `LoyaltyHandler.onPickup` 里的成就发放（台词保留），成就只在 `homeTowards`（飞回背包）时发；
+  测试 `loyaltyAdvancementGrantedOnPickup` 改成反向断言 `loyaltyAdvancementNotGrantedOnPickup`。
 
-**B. 连发时「看得见的箭偏、看不见的箭才是真的」**
-- 原因有两层：
-  1. 客户端没有真正松手 → 之后松手时还会再触发一次原版放箭（多出来那支，方向取决于当时的镜头）；
-  2. 原版 `releaseUsing` 自带 1.0 散布，自动放出的箭本身就不是正对准星。
-- 修法：
-  - 自动放箭后继续 `sendStopUse`，并把抑制窗口从 4 tick 放宽到 **12 tick**（够挡掉重新蓄力的那一发，又不会吃掉手动射击）；
-  - 新增 `realignFreshArrows(player)`：放箭后立刻把 tickCount ≤ 2 的自家箭按**当前准星零散布**重设速度。
-  - 客户端松手包 `StopUsePacket` 保留（上一期加的），两层保险。
+**B. 连射模式不继承弓箭词条（初速度 / 无视重力 / 无视阻力）**
+- 根因：连射是服务端替玩家放箭，放完调 `realignFreshArrows` 清零散布，而那里写死了 `3.0F`——
+  正好把「快速 + 神速」的加速**覆盖掉**（每次都是满蓄力的原始速度）。
+- 做法：新增 `LifeEvents.arrowLaunchSpeed(bow)`（3.0 × (1 + 快速 + 神速)，合计上限 1.4），
+  `realignFreshArrows` 改用它；「无视重力 / 阻力」由 `PerkEffects.onArrowJoin` 按武器词条登记，已加断言防止回归。
 
-**C. 病娇弓大招「开大没洞、下一发手动箭才出洞」**
-- 根因：黑洞标记写在 `onArrowJoin` 的 `PD_ARROW_EXP` 分支里，而**自动放箭不经过 `ArrowLoose`**，
-  那个 60 tick 窗口对自动箭不成立 → 标记留在玩家身上，被你**下一支手动箭**捡走。
-- 修法：把“标记 → 这支箭”的逻辑提到 `PD_ARROW_EXP` 判断**之前**，
-  只要在 `life_bh_until` 窗口内、是这名玩家的箭，就直接打标（只认一支）。
+**C. 剑气词条空挥不触发**
+- 原版 `LeftClickEmpty` 只在客户端触发，服务端收不到，所以挥空什么都不会发生。
+- 做法：新增 `SwingPacket`（id 14）——客户端左键点空且手上是器灵武器时发给服务端；
+  服务端 `PerkEffects.airSwordWave()` 结算：前方 4.5 格、半宽 1.1 格的窄锥，伤害 = 攻击力 × 词条百分比，
+  8 tick 内置冷却，**不破坏地形**；表现是一根沿中线拉出的粒子剑气，颜色随性格
+  （阳光末地烛 / 傲娇暴击星 / 高冷雪花 / 病娇灵魂火）。
 
-**D. 黑洞牵引范围加倍**
-- `HOLE_PULL_RADIUS` **7 → 14 格**（生物 / 掉落物 / 经验球都吃这个半径）。
+**D. 命运偏爱选完不消失**
+- 根因：`EvolutionManager.pick` 只加新词条，从不消耗 `FATE`，于是每个选择都白送第 4 个选项。
+- 做法：`Offer` 记录“这次是否吃了命运偏爱”，`pick` 成功后排掉**一层** `FATE`（新增 `PerkSet.removeOne`）；
+  面板与图鉴文案改成“用后消失 / 选完即消耗”。
 
-**验证**：构建 exit 0；单元测试 **78/78**；GameTest **52/52**；客户端冒烟 26 张截图正常。
-图鉴（自动战斗、爆发）与 `HANDOVER.md` 已同步。
-版本 **0.2.8.beta → 0.2.9.beta**。
+**验证**：构建 exit 0；单元测试 **78/78**；GameTest **58/58**（新增
+`rapidFireArrowsKeepPerkSpeedAndFlightMods`、`airSwordWaveHitsFrontOnly`、`fatePerkConsumedAfterPick`，
+回手成就用例改为反向断言）。版本号**未改**（仍 0.3.1.beta）。
+画面级验收（空挥剑气的观感、箭矢手感）需真机。
 
-### 修复 · 第 50 期：疾弦解耦 + 连发重做 + 致命箭浮游炮 + 黑洞触发
+### 修复 · 第 52 期：高冷两套大招 / 弓箭手感回原版 / 挡刀传送 / 两个成就
 
-**A. 疾弦在不开连发时仍不触发**
-- 根因：`automateBow` 开头还留着 `if (!auto) return;`（前一轮的补丁在断言失败后没写盘，这行一直在）。
-- 修法：删掉该 early-return；连发只决定"按满蓄力节奏连发"，**疾弦独立生效**。
-- 同时按要求给疾弦**加成上限 150%**：`quick = min(1.5, total(QUICK_DRAW))`。
+**A. 高冷近战大招还在放浮游炮**
+- 根因在客户端：`coldGeometry` / `coldTextures` 用 `funnelCount > 0 ? funnelCount : funnelCount(stage)` 兜底，
+  服务器明明发的是 0，又被算回来了。
+- 修法：近战（`bow == false`）只画脚下霜环 + 落雪，炮体 / 外发光 / 冰核 / 冰棱全部跳过。
 
-**B. 连发只射一发、随后抽搐**
-- 根因：每发都 `stopUsingItem()` + 通知客户端松手 → 服务端 `isUsingItem()` 变 false，
-  下一 tick 进不了本分支；客户端又被我们反复 stop/restart → 抽搐。
-- 修法：连发改成 **保持拉弓 + `nextBowTick` 冷却**：
-  `releaseUsing` 出箭 → `realignFreshArrows` 零散布对齐 → 设置下次出箭时刻，**不再 stopUsingItem**。
+**B. 高冷弓大招伤害异常偏低**
+- 根因：`funnelHitDamage = funnelDps / 门数`，4 门炮把单体输出切成 1/4，实机一发只有 1~2 点。
+- 修法：每门炮按满 dps × 3.0（新增 `FUNNEL_VOLLEY_MULTIPLE`）结算，且**每个目标每秒只吃一发**
+  （门多只代表覆盖面广）。
 
-**C. 致命箭改成「浮游炮」补射**
-- 不再给同一支箭 ×2 倍率；改为在玩家身侧偏上召唤一个浮游炮位（`spawnCritFunnel`），
-  由它射出一支额外箭（不吃玩家手上的弹道），**颜色按性格**：阳光 END_ROD / 傲娇 CRIT / 高冷 SNOWFLAKE / 病娇 SOUL。
-- 额外箭继承成长倍率（`TAG_ARROW_MULT`），但不会再次触发浮游炮（`life_crit_funnel` 标记）。
-- 描述与图鉴同步：`PerkText.describe` → "概率召唤浮游炮补射一支箭"。
+**C. 非连发时弓箭和原版一致（蓄力、松手才发射）**
+- `automateBow` 非连发时直接 return，一 tick 都不干预；疾弦改在 `onArrowLoose` 里
+  「蓄力到词条时间就按满蓄力结算」（`setCharge(20)`），拉得快、手感不变。删掉 `quickDrawFired`。
 
-**D. 病娇弓黑洞依旧由手动箭触发**
-- 根因：窗口在**箭生成时**（`onArrowJoin`）就被消费掉了，而落点结算只看箭上的标记
-  —— 自动箭常常拿不到标记，反而是下一支手动箭把它吃掉。
-- 修法：落点结算同时接受「箭上的标记」**或**「施法者身上的窗口」二者之一，
-  并且在结算时清窗口 → **一次施法只开一个洞**。
+**D. 高冷挡刀传送不触发**
+- 根因：`teleportSafe` 半径从 0 开搜，第一个合法候选就是玩家自己脚下，`teleportTo` 送到原地。
+- 修法：抽出 `findSafeSpot()`，要求落点离原位 ≥ 3 格，并挑「离最近敌对生物最远」的那个。
 
-**验证**：构建 exit 0；单元测试 **78/78**；GameTest **54/54**，新增
-`deadlyArrowFiresFromFunnel`（必须生成一支带 `life_crit_funnel` 的箭且不贴脸）与
-`blackHoleTriggersOncePerCast`（窗口内第一支箭开洞、第二支不再开）。
-图鉴（自动战斗、爆发）与 `HANDOVER.md` 已同步。版本 **0.2.9.beta → 0.3.0.beta**。
+**E. 重铸成就“必须修满耐久”才给**
+- 根因：只靠每秒扫背包，且残片与武器共用同一个 weaponId；1 个精粹修出来只剩 1 点耐久，常在被扫到前又碎掉。
+- 修法：成品打 `life_restored_pending` 标记，`AnvilRepairEvent`（取走成品那一刻）直接发成就并消费标记；
+  轮询只作兜底且只认真武器。
+
+**F. 回手成就偶尔不触发**
+- 当时认为“走过去捡”没发成就，于是在 `onPickup` 补发 —— 第 53 期按用户要求又改回只在自己飞回时发。
+
+**验证**：构建 exit 0；单元测试 78/78；GameTest 55/55。版本号未改（0.3.1.beta）。详见 `docs/FIX_LOG_2026-12-05.md`。
 
 ### 修复 · 第 51 期：黑洞回退固定距离 + 疾弦一次拉弓一箭
 

@@ -761,8 +761,14 @@ public final class LifeClientUltimate3D {
 
     // ------------------------------------------------------------------ 高冷
 
-    /** 高冷：浮游炮剑身 + 冰束（几何）。 */
+    /** 高冷：浮游炮剑身 + 冰束（几何）。近战形态是「霜狱领域」，**没有浮游炮**。 */
     private static void coldGeometry(Matrix4f m, float frame, float fade, int intensity) {
+        if (!bow) {
+            // 近战：只画脚下霜环（浮游炮的剑身/冰束全部不画，用户报“近战大招还在放浮游炮”）
+            Geometry.ring(m, 0.0F, 0.08F, 0.0F, 5.2F, 5.6F, 48,
+                    0.66F, 0.92F, 1.0F, 0.34F * fade);
+            return;
+        }
         int count = Math.max(1, funnelCount > 0 ? funnelCount : UltimateNumbers.funnelCount(stage));
         boolean ranged = bow;
         float orbit = (float) UltimateNumbers.funnelOrbitRadius(ranged);
@@ -799,16 +805,21 @@ public final class LifeClientUltimate3D {
         }
     }
 
-    /** 高冷：浮游炮光晕/冰核、雪花、霜环、冰棱。 */
+    /** 高冷：浮游炮光晕/冰核、雪花、霜环、冰棱。近战形态只有霜环 + 落雪，没有炮体。 */
     private static void coldTextures(Matrix4f m, Quaternionf cam, float frame, float fade, int intensity) {
-        int count = Math.max(1, funnelCount > 0 ? funnelCount : UltimateNumbers.funnelCount(stage));
+        // 近战（霜狱领域）：直接跳过炮体/发光/冰核/冰棱，只保留下面共用的落雪、雪幕、霜环
+        boolean funnels = bow;
+        int count = funnels
+                ? Math.max(1, funnelCount > 0 ? funnelCount : UltimateNumbers.funnelCount(stage))
+                : 0;
         boolean ranged = bow;
         float orbit = (float) UltimateNumbers.funnelOrbitRadius(ranged);
 
         // 机体：给过来的 Blockbench 模型（炮管 / 装填舱 / 稳定翼 / 尾部冰晶）。
         // 注意必须画在 Geometry 批次之外：ModelBoxes 自己开一个 BufferBuilder，
         // 嵌在别人的批次里会抛 Already building（真实崩溃过一次）。
-        for (int i = 0; i < count; i++) {
+        if (funnels) {
+            for (int i = 0; i < count; i++) {
             double angle = Math.toRadians(i * (360.0D / count) + frame * 3.6D);
             float x = (float) Math.cos(angle) * orbit;
             float z = (float) Math.sin(angle) * orbit;
@@ -818,32 +829,35 @@ public final class LifeClientUltimate3D {
                     x, y - 0.22F, z, 0.95F, (float) Math.toDegrees(angle) + 90.0F,
                     -14.0F + (float) Math.sin(frame * 0.1F + i) * 6.0F,
                     0.86F, 0.95F, 1.0F, 0.88F * fade);
+            }
         }
 
         // 浮游炮外发光（尺寸别给太大：2.6 会变成两把“白光大剑”糊住视野）
-        Billboards.begin(LifeClientTextures.FUNNEL_GLOW);
-        for (int i = 0; i < count; i++) {
-            double angle = Math.toRadians(i * (360.0D / count) + frame * 3.6D);
-            float x = (float) Math.cos(angle) * orbit;
-            float z = (float) Math.sin(angle) * orbit;
-            float y = 1.5F + 0.35F * i + (float) Math.sin(frame * 0.15F + i) * 0.12F;
-            Billboards.billboard(m, cam, x, y, z, 1.7F, 1.9F,
-                    (float) Math.toDegrees(angle) + 90.0F, 0.70F, 0.92F, 1.0F,
-                    0.30F * fade, 0.0F, 0.0F, 1.0F, 1.0F);
-        }
-        Billboards.end();
+        if (funnels) {
+            Billboards.begin(LifeClientTextures.FUNNEL_GLOW);
+            for (int i = 0; i < count; i++) {
+                double angle = Math.toRadians(i * (360.0D / count) + frame * 3.6D);
+                float x = (float) Math.cos(angle) * orbit;
+                float z = (float) Math.sin(angle) * orbit;
+                float y = 1.5F + 0.35F * i + (float) Math.sin(frame * 0.15F + i) * 0.12F;
+                Billboards.billboard(m, cam, x, y, z, 1.7F, 1.9F,
+                        (float) Math.toDegrees(angle) + 90.0F, 0.70F, 0.92F, 1.0F,
+                        0.30F * fade, 0.0F, 0.0F, 1.0F, 1.0F);
+            }
+            Billboards.end();
 
-        // 冰核
-        Billboards.begin(LifeClientTextures.FUNNEL_CORE);
-        for (int i = 0; i < count; i++) {
-            double angle = Math.toRadians(i * (360.0D / count) + frame * 3.6D);
-            float x = (float) Math.cos(angle) * orbit;
-            float z = (float) Math.sin(angle) * orbit;
-            float y = 1.5F + 0.35F * i + (float) Math.sin(frame * 0.15F + i) * 0.12F;
-            Billboards.billboard(m, cam, x, y, z, 0.8F, 0.8F, frame * 12.0F,
-                    0.85F, 0.97F, 1.0F, 0.70F * fade, 0.0F, 0.0F, 1.0F, 1.0F);
+            // 冰核
+            Billboards.begin(LifeClientTextures.FUNNEL_CORE);
+            for (int i = 0; i < count; i++) {
+                double angle = Math.toRadians(i * (360.0D / count) + frame * 3.6D);
+                float x = (float) Math.cos(angle) * orbit;
+                float z = (float) Math.sin(angle) * orbit;
+                float y = 1.5F + 0.35F * i + (float) Math.sin(frame * 0.15F + i) * 0.12F;
+                Billboards.billboard(m, cam, x, y, z, 0.8F, 0.8F, frame * 12.0F,
+                        0.85F, 0.97F, 1.0F, 0.70F * fade, 0.0F, 0.0F, 1.0F, 1.0F);
+            }
+            Billboards.end();
         }
-        Billboards.end();
 
         // 落雪
         Billboards.begin(LifeClientTextures.SNOWFLAKE_SOFT);
@@ -879,19 +893,21 @@ public final class LifeClientUltimate3D {
                 0.72F, 0.92F, 1.0F, 0.50F * fade, 0.0F, 0.0F, 1.0F, 1.0F);
         Billboards.end();
 
-        // 冰棱：在炮位附近飘几片
-        Billboards.begin(LifeClientTextures.ICE_SHARD_V2);
-        for (int i = 0; i < count * 2; i++) {
-            double angle = Math.toRadians(i * 40.0D + frame * 1.2D);
-            float radius = orbit + 0.9F;
-            float x = (float) Math.cos(angle) * radius;
-            float z = (float) Math.sin(angle) * radius;
-            float y = 0.8F + ((frame * 0.03F + i * 0.3F) % 2.4F);
-            Billboards.billboard(m, cam, x, y, z, 0.35F, 0.9F,
-                    (float) (angle * 57.2958D) + 25.0F, 0.75F, 0.93F, 1.0F,
-                    0.45F * fade, 0.0F, 0.0F, 1.0F, 1.0F);
+        // 冰棱：在炮位附近飘几片（近战没有炮位，所以不画）
+        if (funnels) {
+            Billboards.begin(LifeClientTextures.ICE_SHARD_V2);
+            for (int i = 0; i < count * 2; i++) {
+                double angle = Math.toRadians(i * 40.0D + frame * 1.2D);
+                float radius = orbit + 0.9F;
+                float x = (float) Math.cos(angle) * radius;
+                float z = (float) Math.sin(angle) * radius;
+                float y = 0.8F + ((frame * 0.03F + i * 0.3F) % 2.4F);
+                Billboards.billboard(m, cam, x, y, z, 0.35F, 0.9F,
+                        (float) (angle * 57.2958D) + 25.0F, 0.75F, 0.93F, 1.0F,
+                        0.45F * fade, 0.0F, 0.0F, 1.0F, 1.0F);
+            }
+            Billboards.end();
         }
-        Billboards.end();
     }
 
     // ------------------------------------------------------------------ 傲娇

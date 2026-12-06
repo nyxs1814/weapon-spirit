@@ -2,7 +2,7 @@
 
 > 两版正文，任选一版粘贴到 **Description（项目页正文）**；也可英文在前、中文在后一起贴。
 > 摘要（Summary 一栏）见每版开头那句 one-liner。
-> 版本：`0.3.1-beta`（preview）· Minecraft 1.20.1 · Forge 47.3.0 · Java 17
+> 版本：`0.3.1` · Minecraft 1.20.1 · Forge 47.3.0 · Java 17
 
 ---
 
@@ -41,7 +41,7 @@ Weapon Spirit turns an ordinary enchantment into a relationship. Enchant a weapo
 
 ## Notes for this preview
 
-This is a **beta preview** (0.3.1). Everything listed above is implemented and covered by 78 unit tests and 52 in-game GameTests, but numbers and visuals may still change based on feedback. Bug reports with a short description of what you did are very welcome.
+This is the **0.3.1** release. Everything listed above is implemented and covered by 78 unit tests and 58 in-game GameTests. Balance numbers and visuals may still be tuned based on feedback. Bug reports with a short description of what you did are very welcome.
 
 ## Requirements
 
@@ -103,7 +103,7 @@ MIT — free to use, modify and include in modpacks, as long as the copyright no
 
 ## 关于这个预览版
 
-这是 **0.3.1 Beta 预览**。上面列出的功能都已实现，并通过 **78 个单元测试 + 52 个世界内 GameTest**，但数值与表现仍可能根据反馈调整。欢迎带上"你当时做了什么"的描述来报 bug。
+这是 **0.3.1 正式版**。上面列出的功能都已实现，并通过 **78 个单元测试 + 58 个世界内 GameTest**。数值与表现仍会根据反馈继续微调。欢迎带上"你当时做了什么"的描述来报 bug。
 
 ## 前置要求
 

@@ -30,6 +30,9 @@ public final class GuardEffects {
 
     private static final UUID GUARD_BONUS_ID = UUID.fromString("7c3d1e2f-4a5b-4c6d-8e7f-90a1b2c3d4e5");
 
+    /** 高冷挡刀传送的最小距离：太近看起来就像“没传送”（用户报的 bug）。 */
+    private static final double MIN_TELEPORT = 3.0D;
+
     private GuardEffects() {
     }
 
@@ -133,13 +136,43 @@ public final class GuardEffects {
                 e -> e != player && e.isAlive() && e instanceof Enemy);
     }
 
-    /** 找一个脚下有实体方块、头顶两格空气的安全点。 */
+    /**
+     * 找一个脚下有实体方块、头顶两格空气的安全点，把主人拉过去。
+     *
+     * <p>用户报「高冷挡刀传送不触发」的真因：半径从 0 开始搜，第一个候选就是**玩家现在站的地方**
+     * （脚下是实心、脚下两格是空气），于是 `teleportTo` 把玩家“传送”到自己脚底，
+     * 画面上什么都没发生。现在要求目标点离原位至少 {@link #MIN_TELEPORT} 格，
+     * 并且在所有候选里挑「离最近敌对生物最远」的那个。</p>
+     */
     private static void teleportSafe(ServerPlayer player) {
+        BlockPos best = findSafeSpot(player);
+        if (best == null) {
+            return;
+        }
+        player.teleportTo((net.minecraft.server.level.ServerLevel) player.level(),
+                best.getX() + 0.5D, best.getY(), best.getZ() + 0.5D,
+                player.getYRot(), player.getXRot());
+        player.resetFallDistance();
+        player.setDeltaMovement(Vec3.ZERO);
+        player.hurtMarked = true;
+        com.mcstudio.weaponspirit.LifeEnchant.LOGGER.debug(
+                "[weapon_spirit] 高冷挡刀传送：{} -> {}", player.blockPosition(), best);
+    }
+
+    /**
+     * 挑选挡刀后的落点：**离原位至少 {@link #MIN_TELEPORT} 格**、脚下实心、头顶两格空气，
+     * 并在所有候选里选“离最近敌对生物最远”的那个。找不到返回 {@code null}。
+     */
+    public static BlockPos findSafeSpot(ServerPlayer player) {
         BlockPos origin = player.blockPosition();
-        for (int radius = 0; radius <= 8; radius++) {
+        Vec3 here = player.position();
+        java.util.List<LivingEntity> enemies = hostiles(player, 24.0D);
+        BlockPos best = null;
+        double bestScore = -1.0D;
+        for (int radius = 3; radius <= 12; radius++) {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
-                    for (int dy = 3; dy >= -3; dy--) {
+                    for (int dy = 4; dy >= -4; dy--) {
                         BlockPos ground = origin.offset(dx, dy - 1, dz);
                         BlockPos feet = origin.offset(dx, dy, dz);
                         BlockPos head = feet.above();
@@ -149,13 +182,25 @@ public final class GuardEffects {
                         if (ground.getY() < player.level().getMinBuildHeight() + 1) {
                             continue;
                         }
-                        player.teleportTo(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D);
-                        player.resetFallDistance();
-                        return;
+                        double away = new Vec3(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D)
+                                .distanceTo(here);
+                        if (away < MIN_TELEPORT) {
+                            continue; // 原地/贴脸：看起来像“没传送”，跳过
+                        }
+                        double nearest = enemies.isEmpty() ? 64.0D
+                                : enemies.stream().mapToDouble(e -> e.distanceToSqr(
+                                        feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D))
+                                .min().orElse(64.0D);
+                        double score = Math.sqrt(nearest) + Math.min(6.0D, away) * 0.5D;
+                        if (score > bestScore) {
+                            bestScore = score;
+                            best = feet;
+                        }
                     }
                 }
             }
         }
+        return best;
     }
 
     private static boolean isSolid(ServerPlayer player, BlockPos pos) {

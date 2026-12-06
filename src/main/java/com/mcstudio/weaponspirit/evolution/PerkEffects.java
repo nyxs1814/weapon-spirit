@@ -594,6 +594,104 @@ public final class PerkEffects {
         return true;
     }
 
+    /**
+     * 空挥剑气（词条 sword_wave）：挥空也能打出一道**单体小剑气**。
+     *
+     * <p>用户要求：用傲娇大招剑气的缩小版——一根、随性格上色、**不破坏地形**。
+     * 形状取前方一个窄锥（长 {@link #AIR_WAVE_LENGTH}、半宽 {@link #AIR_WAVE_HALF_WIDTH}），
+     * 伤害 = 攻击力 × 词条百分比（与命中版同源），内置 {@link #AIR_WAVE_COOLDOWN} 冷却防止刷帧。</p>
+     */
+    public static void airSwordWave(ServerPlayer player) {
+        ItemStack weapon = player.getMainHandItem();
+        if (!LifeHelper.isLifeWeapon(weapon) || !PerkSet.isEnabled(weapon, Perk.SWORD_WAVE)) {
+            return;
+        }
+        double pct = PerkSet.total(weapon, Perk.SWORD_WAVE);
+        if (pct <= 0.0D || !(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+        long now = level.getGameTime();
+        com.mcstudio.weaponspirit.util.LifeRuntime.State state =
+                com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        if (now < state.nextSwordWaveTick) {
+            return;
+        }
+        state.nextSwordWaveTick = now + AIR_WAVE_COOLDOWN;
+
+        LifePersona persona = LifeHelper.personaOrCold(weapon);
+        float damage = (float) (player.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * pct);
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 origin = player.getEyePosition().add(look.scale(1.2D));
+
+        boolean outer = IN_HANDLER.get();
+        IN_HANDLER.set(Boolean.TRUE);
+        try {
+            for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
+                    player.getBoundingBox().inflate(AIR_WAVE_LENGTH + 1.0D),
+                    e -> e.isAlive() && !e.isSpectator() && !isFriendly(player, e))) {
+                Vec3 to = victim.position().add(0.0D, victim.getBbHeight() * 0.5D, 0.0D)
+                        .subtract(player.getEyePosition());
+                double forward = to.dot(look);
+                if (forward < 0.0D || forward > AIR_WAVE_LENGTH) {
+                    continue;
+                }
+                // 到「剑气中线」的横向距离
+                Vec3 lateral = to.subtract(look.scale(forward));
+                if (lateral.length() > AIR_WAVE_HALF_WIDTH + victim.getBbWidth() * 0.5D) {
+                    continue;
+                }
+                LifeEvents.applySecondaryDamage(player, victim, damage);
+            }
+        } finally {
+            IN_HANDLER.set(outer);
+        }
+        spawnAirWave(level, origin, look, persona);
+    }
+
+    /** 空挥剑气的长度（格）。 */
+    public static final double AIR_WAVE_LENGTH = 4.5D;
+    /** 空挥剑气的半宽（格）。 */
+    public static final double AIR_WAVE_HALF_WIDTH = 1.1D;
+    /** 空挥剑气的内置冷却（tick）。 */
+    public static final long AIR_WAVE_COOLDOWN = 8L;
+
+    /** 一根随性格上色的剑气：沿前方中线拉一条粒子带 + 挥击音。 */
+    private static void spawnAirWave(ServerLevel level, Vec3 origin, Vec3 look, LifePersona persona) {
+        net.minecraft.core.particles.ParticleOptions tint = switch (persona) {
+            case SUNNY -> ParticleTypes.END_ROD;
+            case TAUNT -> ParticleTypes.CRIT;
+            case COLD -> ParticleTypes.SNOWFLAKE;
+            case YANDERE -> ParticleTypes.SOUL;
+        };
+        Vec3 right = new Vec3(-look.z, 0.0D, look.x).normalize();
+        int steps = 9;
+        for (int i = 0; i < steps; i++) {
+            double t = (i + 1.0D) / steps;
+            // 越远越收窄，像一道被拉长的弧
+            Vec3 point = origin.add(look.scale(AIR_WAVE_LENGTH * t));
+            level.sendParticles(tint, point.x, point.y, point.z, 2, 0.12D, 0.12D, 0.12D, 0.01D);
+            if (i % 2 == 0) {
+                level.sendParticles(ParticleTypes.SWEEP_ATTACK, point.x, point.y, point.z, 1,
+                        right.x * 0.4D, 0.0D, right.z * 0.4D, 0.0D);
+            }
+        }
+        level.playSound(null, origin.x, origin.y, origin.z, net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.55F, 1.25F);
+    }
+
+    /** 供测试/排查：这支箭被登记的重力削减比例（0 = 没登记）。 */
+    public static double gravityCutFor(net.minecraft.world.entity.projectile.AbstractArrow arrow) {
+        ArrowMod mod = ARROWS.get(arrow.getUUID());
+        return mod == null ? 0.0D : mod.gravityCut();
+    }
+
+    /** 供测试/排查：这支箭被登记的阻力削减比例（0 = 没登记）。 */
+    public static double dragCutFor(net.minecraft.world.entity.projectile.AbstractArrow arrow) {
+        ArrowMod mod = ARROWS.get(arrow.getUUID());
+        return mod == null ? 0.0D : mod.dragCut();
+    }
+
     /** 剑气：以目标为中心，对附近非友军造成一次范围伤害。 */
     public static void swordWave(ServerPlayer player, LivingEntity center, float damage, double radius) {
         boolean outer = IN_HANDLER.get();

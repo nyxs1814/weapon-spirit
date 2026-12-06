@@ -184,6 +184,27 @@ public final class PerkSet {
         return removed;
     }
 
+    /** 只删掉**一层**（用于「命运偏爱」这类一次性词条）。返回是否真的删掉了。 */
+    public static boolean removeOne(ItemStack stack, Perk perk) {
+        List<Instance> before = list(stack);
+        ListTag tags = new ListTag();
+        boolean removed = false;
+        for (Instance instance : before) {
+            if (!removed && instance.perk() == perk) {
+                removed = true;
+                continue;
+            }
+            CompoundTag entry = new CompoundTag();
+            entry.putString("id", instance.perk().id());
+            entry.putDouble("v", instance.value());
+            tags.add(entry);
+        }
+        if (removed && stack.getTag() != null) {
+            stack.getTag().put(TAG_PERKS, tags);
+        }
+        return removed;
+    }
+
     /** 把某个词条的总数值设成指定值（保留一层）。 */
     public static void set(ItemStack stack, Perk perk, double value) {
         remove(stack, perk);

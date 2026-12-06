@@ -70,7 +70,7 @@ public final class LifePanel {
             case PIERCE -> String.format(Locale.ROOT, "%.0f 次穿透", value);
             case SOUL_SNATCH -> String.format(Locale.ROOT, "%.1f 秒", value * stacks);
             case BLOCK -> String.format(Locale.ROOT, "%.1f 点减伤", value);
-            case FATE -> "下次多一个选项";
+            case FATE -> "下次多一个选项（用后消失）";
             case KILL_AURA -> "自动攻击 / 自动锁头箭";
             default -> pct + total;
         };

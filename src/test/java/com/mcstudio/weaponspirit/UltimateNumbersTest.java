@@ -116,12 +116,16 @@ class UltimateNumbersTest {
         // 总输出吃阶段加成
         assertTrue(UltimateNumbers.funnelDps(100.0D, 6) > UltimateNumbers.funnelDps(100.0D, 2),
                 "浮游炮总输出随阶段提高");
-        // 每门炮的伤害 = 总输出 / 门数，所以“数量”与“单体伤害”都随阶段上升
-        assertEquals(UltimateNumbers.funnelDps(100.0D, 4),
-                UltimateNumbers.funnelHitDamage(100.0D, 4, UltimateNumbers.funnelCount(4))
-                        * UltimateNumbers.funnelCount(4), EPS);
-        assertTrue(UltimateNumbers.funnelHitDamage(100.0D, 8, 6) > UltimateNumbers.funnelHitDamage(100.0D, 2, 3),
-                "高阶单门炮也更疼");
+        /*
+         * 每次齐射的单体伤害 = 总 dps × 齐射倍率（断言的是新规则：不再除以门数）。
+         * 之前的写法是 funnelDps = hit × 门数，实机里单体一发只有 1~2 点伤害（用户报的 bug 2）。
+         */
+        assertEquals(UltimateNumbers.funnelDps(100.0D, 4) * UltimateNumbers.FUNNEL_VOLLEY_MULTIPLE,
+                UltimateNumbers.funnelHitDamage(100.0D, 4), EPS);
+        assertTrue(UltimateNumbers.funnelHitDamage(100.0D, 8) > UltimateNumbers.funnelHitDamage(100.0D, 2),
+                "高阶每次齐射也更疼");
+        assertTrue(UltimateNumbers.funnelHitDamage(100.0D, 4) > UltimateNumbers.funnelDps(100.0D, 4),
+                "齐射倍率必须 > 1，否则伤害数字小到像技能坏了");
         assertTrue(UltimateNumbers.funnelRange(true) > UltimateNumbers.funnelRange(false),
                 "弓箭浮游炮射得更远");
         assertEquals(0, UltimateNumbers.funnelSlowAmp(2));

@@ -118,6 +118,10 @@ public final class LoyaltyHandler {
         if (ownerId == null || !ownerId.equals(player.getUUID())) {
             return;
         }
+        /*
+         * **不**在这里发回手成就（用户第 52 期后明确要求）：自己走过去把武器捡起来属于正常拾取，
+         * 不算“回手”。成就只在武器自己飞回背包时发（{@link #homeTowards}）。
+         */
         ItemEntity source = event.getOriginalEntity();
         if (source == null || !source.getPersistentData().contains(LifeHelper.TAG_RETURN_CAUSE)) {
             return;

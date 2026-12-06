@@ -1816,4 +1816,252 @@ public final class LifeGameTests {
                 "[BLACKHOLE] 施法瞬间就应该在固定距离生成黑洞");
         helper.succeed();
     }
+
+    /**
+     * 高冷替死必须挑一个**离原位 ≥ 3 格**的落点。
+     *
+     * <p>用户报 bug 4「传送不触发」：旧实现半径从 0 开始搜，第一个合法候选就是玩家自己脚下，
+     * `teleportTo` 把玩家送到原地，画面上什么都没发生。这里验证选点逻辑（假玩家没有真实连接，
+     * `connection.teleport` 是空实现，所以只能测“选到哪儿”，测不了“客户端有没有跟着走”）。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void coldGuardTeleportPicksSpotAwayFromPlayer(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "cold-guard");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        // 铺一块 13×13 的世界地板（helper.setBlock 只在结构范围内，这里要用世界坐标）
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                level.setBlockAndUpdate(origin.offset(dx, -1, dz),
+                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+        var here = player.position();
+
+        ItemStack cold = new ItemStack(Items.IRON_SWORD);
+        cold.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(cold, LifePersona.COLD);
+        LifeHelper.setOwner(cold, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(cold, 5_000);
+
+        // 走完整入口（替死演出按性格分发到高冷分支），确保真的调到了传送逻辑
+        com.mcstudio.weaponspirit.util.GuardEffects.apply(player, cold);
+
+        var spot = com.mcstudio.weaponspirit.util.GuardEffects.findSafeSpot(player);
+        check(spot != null, "[GUARD] 平地上必须能找到挡刀落点");
+        double dist = new net.minecraft.world.phys.Vec3(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D)
+                .distanceTo(here);
+        check(dist >= 3.0D, "[GUARD] 落点必须离原位 ≥3 格（否则看起来像没传送），实际 " + dist);
+        helper.succeed();
+    }
+
+    /**
+     * 重铸成就：**1 个灵魂精粹**（只修回 1 点耐久）取走成品时也必须触发（用户报 bug 5）。
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void restoreAdvancementGrantedForOneEssence(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "restore-ach");
+        player.getInventory().clearContent();
+
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        LifeHelper.setOwner(weapon, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(weapon, 3_000);
+        ItemStack fragment = LifeHelper.createFragment(weapon);
+        ItemStack essence = new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.SOUL_ESSENCE.get(), 1);
+
+        var anvil = new net.minecraftforge.event.AnvilUpdateEvent(fragment.copy(), essence.copy(), "", 1, player);
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvil(anvil);
+        ItemStack output = anvil.getOutput();
+        check(output != null && !output.isEmpty(), "[RESTORE] 残片 + 1 灵魂精粹必须能还原武器");
+        int remaining = output.getMaxDamage() - output.getDamageValue();
+        check(remaining == 1, "[RESTORE] 1 个精粹只回 1 点耐久，实际剩余 " + remaining);
+        check(output.getTag() != null && output.getTag().getBoolean("life_restored_pending"),
+                "[RESTORE] 成品必须带“待发成就”标记，取走时才发成就");
+
+        // 模拟玩家从铁砧取走成品（AnvilRepairEvent 就是这一刻触发的）
+        var take = new net.minecraftforge.event.entity.player.AnvilRepairEvent(
+                player, fragment.copy(), essence.copy(), output.copy());
+        com.mcstudio.weaponspirit.event.LifeEvents.onAnvilTaken(take);
+
+        check(!take.getOutput().getTag().getBoolean("life_restored_pending"),
+                "[RESTORE] 取走后标记必须被消费掉（不能重复发）");
+        check(com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player)
+                        .contains(com.mcstudio.weaponspirit.util.AdvancementGrants.RESTORED),
+                "[RESTORE] 取走成品必须判定发“复活吧我的爱人”成就，实际="
+                        + com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player));
+        helper.succeed();
+    }
+
+    /**
+     * 回手成就：**只有武器自己飞回背包**才发；自己走过去捡起来属于正常拾取，不发。
+     *
+     * <p>第 52 期曾改成“捡起来也发”，用户明确要求改回去（第 53 期）。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void loyaltyAdvancementNotGrantedOnPickup(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "loyalty-pickup");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        bow.enchant(net.minecraft.world.item.enchantment.Enchantments.LOYALTY, 1);
+        LifeHelper.awaken(bow, LifePersona.SUNNY);
+        LifeHelper.setOwner(bow, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(bow, 800);
+        check(com.mcstudio.weaponspirit.event.LoyaltyHandler.hasLoyalty(bow),
+                "[LOYALTY] 前置：这把弓必须满足回手条件（觉醒 + 原版忠诚）");
+
+        var entity = new net.minecraft.world.entity.item.ItemEntity(level,
+                player.getX(), player.getY(), player.getZ(), bow.copy());
+        entity.getPersistentData().putString(LifeHelper.TAG_RETURN_CAUSE, LifeHelper.RETURN_LOST);
+        // 走真实事件总线，执行 LoyaltyHandler 的 onPickup
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                new net.minecraftforge.event.entity.player.PlayerEvent.ItemPickupEvent(
+                        player, entity, bow.copy()));
+
+        check(!com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player)
+                        .contains(com.mcstudio.weaponspirit.util.AdvancementGrants.LOYALTY),
+                "[LOYALTY] 自己走过去捡起来**不能**发回手成就，实际="
+                        + com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player));
+        helper.succeed();
+    }
+
+    /**
+     * 连射（自动放箭）必须继承弓箭词条：初速度、无视重力、无视阻力。
+     *
+     * <p>旧实现里服务端放完箭会调 `realignFreshArrows` 把速度写死 3.0F，
+     * 正好覆盖掉「快速 / 神速」的加速。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void rapidFireArrowsKeepPerkSpeedAndFlightMods(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "rapid-perks");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.getInventory().clearContent();
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(bow, LifePersona.TAUNT);
+        LifeHelper.setOwner(bow, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(bow, 20_000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(bow,
+                com.mcstudio.weaponspirit.evolution.Perk.RAPID, 0.35D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(bow,
+                com.mcstudio.weaponspirit.evolution.Perk.SWIFT, 0.35D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(bow,
+                com.mcstudio.weaponspirit.evolution.Perk.LOW_GRAVITY, 0.6D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(bow,
+                com.mcstudio.weaponspirit.evolution.Perk.NO_DRAG, 0.6D);
+        player.getInventory().setItem(0, bow);
+        player.getInventory().selected = 0;
+        player.getInventory().add(new ItemStack(Items.ARROW, 64));
+
+        // 服务端替玩家放一箭（连射的实际路径），再按连射流程清零散布
+        bow.getItem().releaseUsing(bow, level, player, 0);
+        com.mcstudio.weaponspirit.event.LifeEvents.realignFreshArrows(player);
+
+        var arrows = level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class,
+                player.getBoundingBox().inflate(4.0D), a -> a.getOwner() == player);
+        check(!arrows.isEmpty(), "[RAPID] 必须真的放出一支箭");
+        var arrow = arrows.get(arrows.size() - 1);
+
+        float expect = com.mcstudio.weaponspirit.event.LifeEvents.arrowLaunchSpeed(bow);
+        check(expect > 3.05F, "[RAPID] 前置：词条加速必须真的 > 0，实际 " + expect);
+        double speed = arrow.getDeltaMovement().length();
+        check(Math.abs(speed - expect) < 0.3D,
+                "[RAPID] 连射出箭速度必须继承词条，实际 " + speed + "，期望 " + expect);
+        check(com.mcstudio.weaponspirit.evolution.PerkEffects.gravityCutFor(arrow) > 0.0D,
+                "[RAPID] 连射箭必须继承「无视重力」");
+        check(com.mcstudio.weaponspirit.evolution.PerkEffects.dragCutFor(arrow) > 0.0D,
+                "[RAPID] 连射箭必须继承「无视阻力」");
+        helper.succeed();
+    }
+
+    /** 剑气词条：**空挥**也要打出剑气（只打前方、只打一根、不破坏地形）。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void airSwordWaveHitsFrontOnly(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "air-wave");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.getInventory().clearContent();
+
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.TAUNT);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(sword, 5_000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.SWORD_WAVE, 0.6D);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+
+        // yaw = 0 时朝向 +Z：正前方 2.5 格 / 背后 2.5 格各一只
+        var front = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 3);
+        var behind = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 0);
+        front.setNoAi(true);
+        behind.setNoAi(true);
+        front.moveTo(player.getX(), player.getY(), player.getZ() + 2.5D, 0.0F, 0.0F);
+        behind.moveTo(player.getX(), player.getY(), player.getZ() - 2.5D, 0.0F, 0.0F);
+        float frontBefore = front.getHealth();
+        float behindBefore = behind.getHealth();
+
+        // 前方放一块石头：剑气不能把它挖掉
+        var blockPos = new net.minecraft.core.BlockPos(1, 1, 3);
+        helper.setBlock(blockPos, net.minecraft.world.level.block.Blocks.STONE);
+
+        com.mcstudio.weaponspirit.evolution.PerkEffects.airSwordWave(player);
+
+        check(front.getHealth() < frontBefore - 0.05F,
+                "[SWORD_WAVE] 空挥必须打到正前方的目标，血量 " + frontBefore + " -> " + front.getHealth());
+        check(Math.abs(behind.getHealth() - behindBefore) < 0.01F,
+                "[SWORD_WAVE] 背后的目标不该被剑气打到");
+        check(helper.getBlockState(blockPos).is(net.minecraft.world.level.block.Blocks.STONE),
+                "[SWORD_WAVE] 剑气不能破坏地形");
+        helper.succeed();
+    }
+
+    /** 「命运偏爱」只服务**下一次**选择：选完就消耗掉，不能一直白送第 4 个选项。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void fatePerkConsumedAfterPick(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "fate-consume");
+        player.getInventory().clearContent();
+
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.SUNNY);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(sword, 6_000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.FATE, 1.0D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.setInt(sword,
+                com.mcstudio.weaponspirit.evolution.PerkSet.TAG_TOKENS, 2);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+
+        com.mcstudio.weaponspirit.evolution.EvolutionManager.tryOffer(player, sword);
+        int withFate = com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player).size();
+        check(withFate == 4, "[FATE] 带命运偏爱时必须是 4 个选项，实际 " + withFate);
+
+        check(com.mcstudio.weaponspirit.evolution.EvolutionManager.pick(player, 1),
+                "[FATE] 选择必须成功");
+        double left = com.mcstudio.weaponspirit.evolution.PerkSet.total(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.FATE);
+        check(left == 0.0D, "[FATE] 选完必须自我消除，实际剩余 " + left);
+
+        // 下一次选择（还剩 1 个 token）：回到 3 个选项
+        com.mcstudio.weaponspirit.evolution.EvolutionManager.tryOffer(player, sword);
+        int withoutFate = com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player).size();
+        check(withoutFate == 3, "[FATE] 消耗后下一次选择必须回到 3 个选项，实际 " + withoutFate);
+        helper.succeed();
+    }
 }
+

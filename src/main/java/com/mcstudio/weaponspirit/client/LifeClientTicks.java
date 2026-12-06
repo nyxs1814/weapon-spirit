@@ -30,6 +30,21 @@ public final class LifeClientTicks {
         };
     }
 
+    /**
+     * 左键点空（没打到实体）：原版这条事件**只在客户端触发**，所以要把“我挥了一下”发给服务端，
+     * 由服务端判断词条「剑气」是否生效。命中实体的挥砍仍然走 AttackEntityEvent，不会重复。
+     */
+    @SubscribeEvent
+    public static void onLeftClickEmpty(net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickEmpty event) {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        if (com.mcstudio.weaponspirit.util.LifeHelper.isLifeWeapon(player.getMainHandItem())) {
+            LifeNetwork.sendSwing();
+        }
+    }
+
     private static boolean lastAttackHeld;
     private static int holdHeartbeat;
 

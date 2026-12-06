@@ -34,29 +34,49 @@ public final class AdvancementGrants {
     /** 隐藏：用弓近战击杀末影人，第一次获得「末影猎杀者」。 */
     public static final String END_HUNTER = "end_hunter";
 
+    /**
+     * 本次服务端进程里“判定要发”的成就（按玩家分）。
+     *
+     * <p>存在的理由：GameTest 用的 FakePlayer 没有真实连接，`PlayerAdvancements.award`
+     * 对它恒返回 false（实测 direct-award=false），所以自动化测试没法从成就存档里读结果。
+     * 这里记录的是**我们的判定**，供测试断言；真正入库仍由原版 PlayerAdvancements 负责。</p>
+     */
+    private static final java.util.Map<java.util.UUID, java.util.Set<String>> GRANTED =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** 该玩家在本进程内被判定发过的成就 id（测试与排查用）。 */
+    public static java.util.Set<String> grantedIds(ServerPlayer player) {
+        return GRANTED.getOrDefault(player.getUUID(), java.util.Set.of());
+    }
+
     private AdvancementGrants() {
     }
 
-    /** 授予成就（重复调用无副作用）。 */
-    public static void grant(ServerPlayer player, String id, String criterion) {
+    /** 授予成就（重复调用无副作用）。返回是否**这次**真的推进了进度（便于测试与排查）。 */
+    public static boolean grant(ServerPlayer player, String id, String criterion) {
         if (player == null) {
-            return;
+            return false;
         }
         // FakePlayer / 某些构造路径下 player.server 可能是 null，退回用当前 level 的 server，
         // 否则成就会被静默丢弃（第 6 期新增成就的自动化测试就是被这个坑掉的）。
         var server = player.server != null ? player.server : player.level().getServer();
         if (server == null) {
-            return;
+            return false;
         }
         ResourceLocation key = new ResourceLocation(LifeEnchant.MOD_ID, id);
         Advancement holder = server.getAdvancements().getAdvancement(key);
         if (holder == null) {
-            return;
+            return false;
         }
-        player.getAdvancements().award(holder, criterion);
+        GRANTED.computeIfAbsent(player.getUUID(), k -> java.util.concurrent.ConcurrentHashMap.newKeySet()).add(id);
+        boolean awarded = player.getAdvancements().award(holder, criterion);
+        if (!awarded) {
+            LifeEnchant.LOGGER.debug("[weapon_spirit] 成就未推进：{}（可能已完成，或是没有存档的假玩家）", id);
+        }
+        return awarded;
     }
 
-    public static void grant(ServerPlayer player, String id) {
-        grant(player, id, "unlock");
+    public static boolean grant(ServerPlayer player, String id) {
+        return grant(player, id, "unlock");
     }
 }

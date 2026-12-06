@@ -27,6 +27,14 @@ public final class UltimateNumbers {
     /** 单次爆发 = 每秒伤害 × 12。 */
     public static final double BURST_MULTIPLE = 12.0D;
 
+    /**
+     * 浮游炮每次齐射的倍率。
+     *
+     * <p>浮游炮是「每秒一次、按目标分配」的持续输出，和傲娇/病娇那种一次性爆发（×12）本来就不是一回事；
+     * 但它每秒的伤害数字太小（个位数）会让人以为技能坏了，所以给一个 3 倍的基础倍率。</p>
+     */
+    public static final double FUNNEL_VOLLEY_MULTIPLE = 3.0D;
+
     public static int clampStage(int stage) {
         return Math.max(0, Math.min(MAX_STAGE, stage));
     }
@@ -168,9 +176,15 @@ public final class UltimateNumbers {
         return dps(attack, stage, LifePersona.COLD) * (1.0D + 0.08D * clampStage(stage));
     }
 
-    /** 每个浮游炮每秒一下的伤害（总数平均分给每门炮）。 */
-    public static double funnelHitDamage(double attack, int stage, int count) {
-        return funnelDps(attack, stage) / Math.max(1, count);
+    /**
+     * 每次齐射里**单个目标**吃到的伤害。
+     *
+     * <p>之前是 {@code funnelDps / 门数}：一门炮分走 1/4 的输出，实机里单体一发只有 1~2 点，
+     * 玩家反馈「高冷弓大招伤害异常偏低」。现在改成每门炮各自按满 dps 结算，
+     * 由 {@code UltimateField.tickCold} 保证**同一个目标每秒只挨一发**（不会因门数叠加）。</p>
+     */
+    public static double funnelHitDamage(double attack, int stage) {
+        return funnelDps(attack, stage) * FUNNEL_VOLLEY_MULTIPLE;
     }
 
     /** 浮游炮射程：弓箭 24 格，近战 5.5 格。 */
