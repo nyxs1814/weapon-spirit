@@ -2391,4 +2391,49 @@ public final class LifeGameTests {
                         == 30, "[ULT] 节能词条必须真的减少消耗");
         helper.succeed();
     }
+
+    /**
+     * 回归：**满耐久的弓箭放一次大招**，必须只扣一半耐久、武器还在手上。
+     *
+     * <p>用户报的是“满耐久弓只放了一次大招就损毁了”，这条用来钉死单次结算。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 120)
+    public static void fullDurabilityBowSurvivesOneUltimate(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ult-durability");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.getInventory().clearContent();
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(bow, LifePersona.SUNNY);
+        LifeHelper.setOwner(bow, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(bow, 20_000);
+        LifeHelper.setKillsLv2(bow, 20_000);
+        player.getInventory().setItem(0, bow);
+        player.getInventory().selected = 0;
+
+        int max = player.getInventory().getItem(0).getMaxDamage();
+        check(player.getInventory().getItem(0).getDamageValue() == 0,
+                "CHECK1 [ULT] fresh bow must have zero damage, got "
+                        + player.getInventory().getItem(0).getDamageValue());
+
+        com.mcstudio.weaponspirit.evolution.UltimateManager.trigger(player, player.getMainHandItem());
+        // 大招有 8 tick 蓄力；测试里直接把“蓄力完成时间”推到过去，再走一次 tickCharge
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        check(state.chargeWeaponId != null, "CHECK2 [ULT] trigger must start a charge");
+        state.chargeEndTick = level.getGameTime() - 1L;
+        com.mcstudio.weaponspirit.evolution.UltimateManager.tickCharge(player);
+
+        ItemStack held = player.getInventory().getItem(0);
+        check(!held.isEmpty() && held.getItem() == Items.BOW,
+                "CHECK3 [ULT] bow must survive one ultimate");
+        int damage = held.getDamageValue();
+        check(damage > 0, "CHECK4 [ULT] ultimate must cost durability, got " + damage);
+        check(damage <= max / 2 + 1,
+                "CHECK5 [ULT] one ultimate costs at most half (" + (max / 2) + "), got "
+                        + damage + " / " + max);
+        helper.succeed();
+    }
 }

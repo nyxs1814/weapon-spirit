@@ -342,13 +342,15 @@ public final class LifeCommands {
         double percent = LifeGrowth.bonusPercent(points, yandere) * (LifeHelper.level(stack) >= 2 ? 2.0D : 1.0D);
         ServerPlayer self = source.getPlayerOrException();
         String text = String.format(Locale.ROOT,
-                "等级=%d 觉醒=%s 性格=%s 杀敌=%d 觉醒计数=%d/%d 有效进度=%.1f 加成=%.1f%% 主人=%s 强用=%d 挡刀=%d 狂热=%s 溢出=%.1f",
+                "等级=%d 觉醒=%s 性格=%s 杀敌=%d 觉醒计数=%d/%d 耐久=%d/%d 有效进度=%.1f 加成=%.1f%% 主人=%s 强用=%d 挡刀=%d 狂热=%s 溢出=%.1f",
                 LifeHelper.level(stack),
                 LifeHelper.isAwakened(stack) ? "是" : "否",
                 persona == null ? "未觉醒" : persona.zhName(),
                 LifeHelper.kills(stack),
                 LifeHelper.killsLv2(stack),
                 LifeHelper.AWAKEN_KILLS,
+                stack.getMaxDamage() - stack.getDamageValue(),
+                stack.getMaxDamage(),
                 points,
                 percent,
                 LifeHelper.owner(stack) == null ? "无" : LifeHelper.ownerName(stack),
