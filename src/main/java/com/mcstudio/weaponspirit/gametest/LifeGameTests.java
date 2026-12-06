@@ -2048,8 +2048,10 @@ public final class LifeGameTests {
         player.getInventory().selected = 0;
 
         com.mcstudio.weaponspirit.evolution.EvolutionManager.tryOffer(player, sword);
-        int withFate = com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player).size();
-        check(withFate == 4, "[FATE] 带命运偏爱时必须是 4 个选项，实际 " + withFate);
+        var options = com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player);
+        check(options.size() == 4, "[FATE] 带命运偏爱时必须是 4 个选项，实际 " + options.size());
+        check(options.stream().noneMatch(o -> o.perk() == com.mcstudio.weaponspirit.evolution.Perk.FATE),
+                "[FATE] 被命运偏爱加持的这次选择不能再刷出命运偏爱（否则会自我续命）");
 
         check(com.mcstudio.weaponspirit.evolution.EvolutionManager.pick(player, 1),
                 "[FATE] 选择必须成功");

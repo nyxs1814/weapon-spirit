@@ -92,10 +92,18 @@ public final class EvolutionManager {
         int count = BASE_OPTIONS + (fate ? 1 : 0);
         boolean ultimateUnlocked = UltimateManager.unlocked(weapon);
         // 三叉戟没有横扫机制：随机池里直接排除「横扫继承基础伤害」
-        java.util.Set<com.mcstudio.weaponspirit.evolution.Perk> excluded =
-                weapon.getItem() instanceof net.minecraft.world.item.TridentItem
-                        ? java.util.Set.of(com.mcstudio.weaponspirit.evolution.Perk.SWEEP)
-                        : java.util.Set.of();
+        java.util.Set<com.mcstudio.weaponspirit.evolution.Perk> excluded = new java.util.LinkedHashSet<>();
+        if (weapon.getItem() instanceof net.minecraft.world.item.TridentItem) {
+            excluded.add(com.mcstudio.weaponspirit.evolution.Perk.SWEEP);
+        }
+        if (fate) {
+            /*
+             * 这次的第 4 个选项是「命运偏爱」换来的，就不要再刷出新的「命运偏爱」。
+             * 否则玩家选它 → 又拿一个 → 再选 … 等于永久白嫖第 4 个选项，
+             * 与“选完即消耗”的设计相反（CI 就是这样翻车的：选完后 fate 还剩下 1.429）。
+             */
+            excluded.add(Perk.FATE);
+        }
         List<PerkSet.Instance> options = PerkSet.rollOptions(count, weapon.getItem() instanceof BowItem,
                 player.getRandom(), fate, epic ? Perk.Rarity.EPIC : Perk.Rarity.COMMON, ultimateUnlocked, excluded);
         OFFERS.put(player.getUUID(), new Offer(LifeHelper.weaponId(weapon), options, epic, fate));
