@@ -402,6 +402,9 @@ public final class LifeEvents {
         }
         ItemStack bow = player.getUseItem();
         if (!LifeHelper.isLifeWeapon(bow) || !(bow.getItem() instanceof BowItem)) {
+            com.mcstudio.weaponspirit.dev.LifeProbe.logThrottled("rapid-notbow", 2000L, "RAPID",
+                    "手里不是原版 BowItem（item=%s class=%s isLifeWeapon=%s）：连发不会工作",
+                    bow.getItem(), bow.getItem().getClass().getName(), LifeHelper.isLifeWeapon(bow));
             return;
         }
         boolean auto = player.getPersistentData().getBoolean("life_rapid_fire");

@@ -2436,4 +2436,28 @@ public final class LifeGameTests {
                         + damage + " / " + max);
         helper.succeed();
     }
+
+    /**
+     * 回归：**不可破坏物品（maxDamage = 0）** 不能因为“0 >= 0”被判成耐久耗尽而耗碎。
+     *
+     * <p>用户的实际问题：某些模组弓上限是 0，一次大招就被判“耐久耗尽”直接毁掉。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void nonDamageableWeaponNeverShatters(GameTestHelper helper) {
+        ItemStack stick = new ItemStack(Items.STICK);
+        check(!stick.isDamageableItem() && stick.getMaxDamage() == 0,
+                "前置：木棍是不可破坏物品（maxDamage=0）");
+        check(!com.mcstudio.weaponspirit.evolution.UltimateManager.ultimateShatters(stick, true),
+                "[ULT] 不可破坏物品即使允许耗碎也不能碎（0 >= 0 不能被当成耐久耗尽）");
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        check(!com.mcstudio.weaponspirit.evolution.UltimateManager.ultimateShatters(bow, true),
+                "[ULT] 满耐久弓不能碎");
+        bow.setDamageValue(bow.getMaxDamage());
+        check(com.mcstudio.weaponspirit.evolution.UltimateManager.ultimateShatters(bow, true),
+                "[ULT] 真·耐久耗尽 + 允许耗碎时才碎");
+        check(!com.mcstudio.weaponspirit.evolution.UltimateManager.ultimateShatters(bow, false),
+                "[ULT] 配置不允许耗碎时不碎");
+        helper.succeed();
+    }
 }

@@ -201,19 +201,19 @@ public final class UltimateManager {
         }
 
         // 耐久消耗：初始一半，词条可以降低；允许耗碎时走残片流程
-        com.mcstudio.weaponspirit.dev.LifeProbe.log("ULT", "cast 开始 item=%s id=%s 上限=%d 施法前损耗=%d costFactor=%.3f allowBreak=%s 词条ULT_COST=%.3f",
-                weapon.getItem(), LifeHelper.weaponIdOrNull(weapon), weapon.getMaxDamage(),
-                weapon.getDamageValue(), costFactor,
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("ULT",
+                "cast 开始 item=%s class=%s 可破坏=%s 上限=%d 损耗=%d costFactor=%.3f allowBreak=%s ULT_COST=%.3f",
+                weapon.getItem(), weapon.getItem().getClass().getName(), weapon.isDamageableItem(),
+                weapon.getMaxDamage(), weapon.getDamageValue(), costFactor,
                 com.mcstudio.weaponspirit.config.LifeConfig.ultimateDurabilityBreak(),
                 com.mcstudio.weaponspirit.evolution.PerkSet.total(weapon,
                         com.mcstudio.weaponspirit.evolution.Perk.ULT_COST));
         int durability = consumeDurability(weapon, costFactor);
-        com.mcstudio.weaponspirit.dev.LifeProbe.log("ULT", "cast 结束 施法后损耗=%d 本次扣=%d 剩余耐久=%d 会碎=%s",
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("ULT", "cast 结束 损耗=%d 本次扣=%d 剩余耐久=%d 会碎=%s",
                 weapon.getDamageValue(), durability,
                 weapon.getMaxDamage() - weapon.getDamageValue(),
-                weapon.getDamageValue() >= weapon.getMaxDamage());
-        if (weapon.getDamageValue() >= weapon.getMaxDamage()
-                && com.mcstudio.weaponspirit.config.LifeConfig.ultimateDurabilityBreak()) {
+                ultimateShatters(weapon, com.mcstudio.weaponspirit.config.LifeConfig.ultimateDurabilityBreak()));
+        if (ultimateShatters(weapon, com.mcstudio.weaponspirit.config.LifeConfig.ultimateDurabilityBreak())) {
             // 允许耗碎：走与耐久耗尽一致的残片流程
             LifeEvents.shatterWeapon(player, weapon);
         }
@@ -272,6 +272,20 @@ public final class UltimateManager {
         int spent = Math.max(0, next - weapon.getDamageValue());
         weapon.setDamageValue(next);
         return spent;
+    }
+
+    /**
+     * 这次大招之后，武器是否应该碎成残片。
+     *
+     * <p><b>必须排除「不可破坏」物品</b>：某些模组弓 / 无限耐久武器的 {@code getMaxDamage() == 0}，
+     * 而 {@code getDamageValue() >= getMaxDamage()} 会退化成 {@code 0 >= 0} → 判成“耐久耗尽”，
+     * 于是一次大招就把满状态的弓直接毁掉（探针日志里 {@code 上限=0} 就是证据）。</p>
+     */
+    public static boolean ultimateShatters(ItemStack weapon, boolean allowBreak) {
+        return allowBreak
+                && weapon.isDamageableItem()
+                && weapon.getMaxDamage() > 0
+                && weapon.getDamageValue() >= weapon.getMaxDamage();
     }
 
     /**
