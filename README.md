@@ -6,6 +6,7 @@
 Minecraft **1.20.1 · Forge 47.3.0** 附魔模组：一把会成长、会说话、会吃醋、会替你去死、还会发狂的武器附魔。
 
 > 状态：**0.3.1 正式版** · 许可 **MIT** · 源码与问题反馈见仓库 Issues
+> 发版流程见 [docs/RELEASE_STEPS.md](docs/RELEASE_STEPS.md)：**CI 绿了才上传**，jar 由 CI 构建并挂到 Release。
 > 不是 Mojang / Microsoft 官方作品。
 
 成品：`build/libs/weapon_spirit-0.3.1-forge-1.20.1.jar`
