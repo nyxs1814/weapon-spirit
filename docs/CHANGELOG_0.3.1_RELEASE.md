@@ -1,6 +1,7 @@
 # 更新日志 · 0.3.1-beta → 0.3.1（正式版）
 
-> 只写**最终状态**与 0.3.1-beta 的差异。中途改过又撤回的内容（例如"走过去捡起武器也发回手成就"）不计入。
+> 只写**最终状态**与 0.3.1-beta 的差异。中途改过又撤回的内容（例如"走过去捡起武器也发回手成就"）不计入；
+> 0.3.1-beta 里已经写过的**已知限制**（附魔台不给忠诚 / 旧存档不迁移 / 光影未实测）不再重复。
 > 适用版本：Minecraft 1.20.1 · Forge 47.3.0+
 
 ---
@@ -35,11 +36,6 @@
 
 **其它**
 - 图鉴（Patchouli）同步更新了「剑气」「命运偏爱」的说明。
-
-**已知限制（未变）**
-- 附魔台无法给出「忠诚」（原版限制），请走铁砧。
-- 旧存档（modId 还是 `vessel_spirit` 时期）不会自动迁移。
-- Iris / Oculus 光影兼容性未实测；特效异常可在配置里关闭 `[fx] enableWarpPost`。
 
 ---
 
@@ -81,11 +77,6 @@ Eight fixes, plus one deliberate return to vanilla bow behaviour.
 
 **Misc**
 - In-game guide (Patchouli) updated for Sword Wave and Fate's Favor.
-
-**Known limitations (unchanged)**
-- Enchanting tables cannot offer Loyalty (vanilla restriction); use an anvil.
-- Saves from the old `vessel_spirit` modId era do not migrate automatically.
-- Iris / Oculus compatibility untested; disable `[fx] enableWarpPost` if effects look wrong.
 
 ---
 
