@@ -26,7 +26,8 @@
 **词条**
 - **「剑气」挥空也会触发**：朝正前方打出一根小剑气（约 4.5 格），颜色随性格，**不破坏地形**，8 tick 内置冷却。
   以前只有真的砍到实体才有剑气。
-- **「命运偏爱」选完即消耗**：它只让**下一次**进化多一个选项、数值更好，选完就消失，不再永久白送第 4 个选项。
+- **「命运偏爱」选完即消耗**：它只让**下一次**进化多一个选项、数值更好，选完就消失，不再永久白送第 4 个选项；
+  被它加持的那一次选择里也不会再刷出「命运偏爱」本身（否则等于自我续命）。
 
 **成就与演出**
 - **「复活吧我的爱人」（重铸成就）稳定触发**：从铁砧**取走成品的那一刻**就发。
@@ -65,7 +66,8 @@ Eight fixes, plus one deliberate return to vanilla bow behaviour.
   coloured by your persona, **no terrain damage**, 8-tick internal cooldown. Previously it only fired when
   you actually hit an entity.
 - **Fate's Favor is now consumed**: it grants one extra, better option for **the next** evolution only,
-  then disappears. It no longer gives a permanent 4th option.
+  then disappears. It no longer gives a permanent 4th option, and the boosted offer can no longer roll
+  Fate's Favor itself (that used to feed itself an endless supply of extra options).
 
 **Advancements & effects**
 - **"Rise, my love" (restoration) now triggers reliably**: awarded the moment you **take the result out of
