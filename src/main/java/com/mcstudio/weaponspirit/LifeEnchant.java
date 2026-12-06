@@ -30,6 +30,7 @@ public class LifeEnchant {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, LifeConfig.SPEC, "weapon_spirit-common.toml");
         ModItems.register(modBus);
         ModBlocks.register(modBus);
+        com.mcstudio.weaponspirit.registry.ModTransferStation.register(modBus); // 灵体转移台（第 55 期新增，独立注册表）
         ModEffects.register(modBus);
         ModEnchantments.ENCHANTMENTS.register(modBus);
         LifeNetwork.register();

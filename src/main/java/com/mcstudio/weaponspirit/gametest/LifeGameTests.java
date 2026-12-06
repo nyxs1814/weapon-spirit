@@ -2074,5 +2074,126 @@ public final class LifeGameTests {
         check(next == expectNext, "[FATE] 下一次选择应有 " + expectNext + " 个选项，实际 " + next);
         helper.succeed();
     }
-}
 
+    // ================================================================== 灵体转移台（第 55 期）
+
+    /** 造一把「觉醒的器灵武器」用于转移台用例。 */
+    private static ItemStack spiritSource(java.util.UUID owner) {
+        ItemStack stack = new ItemStack(Items.IRON_SWORD);
+        stack.enchant(ModEnchantments.LIFE.get(), 2);
+        stack.enchant(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS, 3);
+        LifeHelper.awaken(stack, LifePersona.TAUNT);
+        LifeHelper.setOwner(stack, owner, "Tester");
+        LifeHelper.setKills(stack, 4_321);
+        return stack;
+    }
+
+    /** 纯逻辑：数据搬家 + 源武器清空 + 附魔并集 + 媒介规则。 */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void spiritTransferLogicMovesEverything(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "transfer-logic");
+        ItemStack source = spiritSource(player.getUUID());
+        ItemStack target = new ItemStack(Items.DIAMOND_SWORD);
+        target.enchant(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS, 5);
+        ItemStack essence = new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.SOUL_ESSENCE.get(), 2);
+
+        check(com.mcstudio.weaponspirit.block.SpiritTransferLogic.validate(source, target, essence)
+                        == com.mcstudio.weaponspirit.block.SpiritTransferLogic.Result.OK,
+                "[TRANSFER] 合法输入必须通过校验");
+        ItemStack moved = com.mcstudio.weaponspirit.block.SpiritTransferLogic.applyTransfer(source, target);
+        check(LifeHelper.kills(moved) == 4_321, "[TRANSFER] 杀敌数必须搬过去，实际 " + LifeHelper.kills(moved));
+        check(LifeHelper.isAwakened(moved), "[TRANSFER] 目标武器必须变成觉醒状态");
+        check(LifeHelper.weaponIdOrNull(moved) != null
+                        && LifeHelper.weaponIdOrNull(moved).equals(LifeHelper.weaponIdOrNull(source)),
+                "[TRANSFER] life_id 必须原样保留（回手/成就靠它）");
+        var enchants = net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(moved);
+        check(enchants.get(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS) == 5,
+                "[TRANSFER] 附魔并集应取高等级（锐利 5 保留）");
+        check(enchants.get(ModEnchantments.LIFE.get()) != null
+                        && enchants.get(ModEnchantments.LIFE.get()) == 2,
+                "[TRANSFER] 「生命」附魔必须一起搬过去");
+
+        com.mcstudio.weaponspirit.block.SpiritTransferLogic.stripSource(source);
+        check(com.mcstudio.weaponspirit.block.SpiritTransferLogic.lifeKeys(source).isEmpty(),
+                "[TRANSFER] 源武器的器灵数据必须清空，实际 " + com.mcstudio.weaponspirit.block.SpiritTransferLogic.lifeKeys(source));
+        check(net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(source).isEmpty(),
+                "[TRANSFER] 源武器的附魔也必须清空");
+        check(!source.isEmpty(), "[TRANSFER] 源武器不能被销毁");
+
+        var humanity = new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.HUMANITY.get());
+        check(!com.mcstudio.weaponspirit.block.SpiritTransferLogic.consumesMedium(humanity),
+                "[TRANSFER] 人性不消耗");
+        check(com.mcstudio.weaponspirit.block.SpiritTransferLogic.consumesMedium(essence),
+                "[TRANSFER] 灵魂精粹要消耗");
+
+        helper.succeed();
+    }
+
+    /** 端到端：真的放下方块、塞物品、调 transfer()，验证槽位与媒介消耗。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void spiritTransferTableTransfersInWorld(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "transfer-table");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+
+        var rel = new net.minecraft.core.BlockPos(1, 0, 1);
+        helper.setBlock(rel, com.mcstudio.weaponspirit.registry.ModTransferStation.TABLE.get());
+        var pos = helper.absolutePos(rel);
+        var be = level.getBlockEntity(pos);
+        check(be instanceof com.mcstudio.weaponspirit.block.SpiritTransferTableEntity,
+                "[TRANSFER] 方块必须带对应的方块实体");
+
+        var entity = (com.mcstudio.weaponspirit.block.SpiritTransferTableEntity) be;
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_SOURCE,
+                spiritSource(player.getUUID()));
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_TARGET,
+                new ItemStack(Items.DIAMOND_SWORD));
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_MEDIUM,
+                new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.SOUL_ESSENCE.get(), 2));
+
+        long before = level.getGameTime();
+        var result = entity.transfer(player);
+        check(result == com.mcstudio.weaponspirit.block.SpiritTransferLogic.Result.OK,
+                "[TRANSFER] 转移应成功，实际 " + result);
+
+        ItemStack target = entity.getItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_TARGET);
+        check(target.getItem() == Items.DIAMOND_SWORD, "[TRANSFER] 右侧必须还是那把新武器（换的是数据不是物品）");
+        check(LifeHelper.kills(target) == 4_321, "[TRANSFER] 新武器必须继承杀敌数");
+        ItemStack source = entity.getItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_SOURCE);
+        check(com.mcstudio.weaponspirit.block.SpiritTransferLogic.lifeKeys(source).isEmpty(),
+                "[TRANSFER] 左侧武器必须被清成普通武器");
+        ItemStack medium = entity.getItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_MEDIUM);
+        check(medium.getCount() == 1, "[TRANSFER] 一次转移只消耗 1 颗精粹，实际剩 " + medium.getCount());
+        check(entity.glowing(before + 5L), "[TRANSFER] 转移后符文必须处于亮起状态");
+        check(!entity.glowing(before + 100L), "[TRANSFER] 2 秒后符文必须熄灭");
+
+        helper.succeed();
+    }
+
+    /** 人性：同样能转移，但不消耗。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void spiritTransferWithHumanityKeepsIt(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "transfer-humanity");
+        var rel = new net.minecraft.core.BlockPos(1, 0, 1);
+        helper.setBlock(rel, com.mcstudio.weaponspirit.registry.ModTransferStation.TABLE.get());
+        var entity = (com.mcstudio.weaponspirit.block.SpiritTransferTableEntity)
+                level.getBlockEntity(helper.absolutePos(rel));
+
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_SOURCE,
+                spiritSource(player.getUUID()));
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_TARGET,
+                new ItemStack(Items.BOW));
+        entity.setItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_MEDIUM,
+                new ItemStack(com.mcstudio.weaponspirit.registry.ModItems.HUMANITY.get()));
+
+        var result = entity.transfer(player);
+        check(result == com.mcstudio.weaponspirit.block.SpiritTransferLogic.Result.OK,
+                "[TRANSFER] 人性也能转移，实际 " + result);
+        ItemStack medium = entity.getItem(com.mcstudio.weaponspirit.block.SpiritTransferTableEntity.SLOT_MEDIUM);
+        check(!medium.isEmpty() && medium.is(com.mcstudio.weaponspirit.registry.ModItems.HUMANITY.get()),
+                "[TRANSFER] 人性不能被消耗");
+        helper.succeed();
+    }
+}

@@ -102,5 +102,14 @@
   "perk.weapon_spirit.elbow": "肘击",
   "perk.weapon_spirit.ender_hunter": "末影猎杀者",
   "advancements.weapon_spirit.end_hunter.title": "You Gotta Move！",
-  "advancements.weapon_spirit.end_hunter.description": "用弓近战击杀末影人，让弓记住它的位移气味"
+  "advancements.weapon_spirit.end_hunter.description": "用弓近战击杀末影人，让弓记住它的位移气味",
+  "block.weapon_spirit.spirit_transfer_table": "灵体转移台",
+  "container.weapon_spirit.spirit_transfer": "灵体转移台",
+  "gui.weapon_spirit.transfer.button": "转移",
+  "msg.weapon_spirit.transfer.ok": "灵体已迁入新的躯壳。",
+  "msg.weapon_spirit.transfer.no_source": "左边要放一把带「生命」的器灵武器。",
+  "msg.weapon_spirit.transfer.no_target": "右边要放剑、弓、弩或三叉戟。",
+  "msg.weapon_spirit.transfer.target_awake": "右边那把已经有器灵了，不能合并。",
+  "msg.weapon_spirit.transfer.same_weapon": "左右两边是同一把武器。",
+  "msg.weapon_spirit.transfer.no_medium": "中间要放 1 颗灵魂精粹，或放一颗人性。"
 }
