@@ -663,6 +663,10 @@ public final class LifeEvents {
 
         int kills = LifeHelper.kills(weapon) + 1;
         LifeHelper.setKills(weapon, kills);
+        // 觉醒只看「2 级状态下」的击杀：1 级刷满再升级不会一杀就觉醒
+        if (LifeHelper.level(weapon) >= 2) {
+            LifeHelper.setKillsLv2(weapon, LifeHelper.killsLv2(weapon) + 1);
+        }
 
         // 觉醒：**百杀 + 二级附魔**。之前是“第一次见血就觉醒”，导致一级武器也会觉醒开口说话（用户报的 bug）。
         // 现在觉醒前只有数值在涨（且 tooltip 不显示），一级武器永远停在沉睡态。

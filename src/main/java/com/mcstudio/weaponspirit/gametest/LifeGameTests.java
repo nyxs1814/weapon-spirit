@@ -574,53 +574,68 @@ public final class LifeGameTests {
     }
 
     /**
-     * 觉醒规则：必须 **百杀 + 二级附魔**。
+     * 觉醒条件：**2 级状态下**累计击杀 100。
      *
-     * 一级武器永远醒不过来（用户报的“一级附魔觉醒还说话”就是不匹配），
-     * 二级武器在第 100 杀时觉醒。
+     * <p>用户报的 bug：1 级时刷满 100 杀，升到 2 级后杀一只就觉醒了。
+     * 现在 1 级期间的击杀不计入觉醒计数（总杀敌数照常涨，成长不受影响）。</p>
      */
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void awakeningNeedsHundredKillsAndLevelTwo(GameTestHelper helper) {
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void awakeningNeedsHundredLevelTwoKills(GameTestHelper helper) {
         var level = helper.getLevel();
         var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
         var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
         player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
 
-        // 一级武器 + 99 杀：打一只怪到 100 杀，仍然不能觉醒
+        // (1) 一级武器：杀敌数照常累计，但永远不能觉醒（缺的是魔力）
         ItemStack levelOne = new ItemStack(Items.IRON_SWORD);
         levelOne.enchant(ModEnchantments.LIFE.get(), 1);
         LifeHelper.setKills(levelOne, LifeHelper.AWAKEN_KILLS - 1);
         LifeHelper.setOwner(levelOne, player.getUUID(), player.getName().getString());
         player.getInventory().setItem(0, levelOne);
         player.getInventory().selected = 0;
-        net.minecraft.world.entity.Mob zombieOne = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 1);
+        var zombieOne = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 1);
         com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
                 new net.minecraftforge.event.entity.living.LivingDeathEvent(
                         zombieOne, player.damageSources().playerAttack(player)));
-        check(LifeHelper.kills(player.getInventory().getItem(0)) >= LifeHelper.AWAKEN_KILLS,
-                "一级武器也要能正常累计杀敌数");
+        check(LifeHelper.kills(player.getInventory().getItem(0)) == LifeHelper.AWAKEN_KILLS,
+                "一级武器也要能正常累计杀敌数，实际 " + LifeHelper.kills(player.getInventory().getItem(0)));
+        check(LifeHelper.killsLv2(player.getInventory().getItem(0)) == 0,
+                "1 级状态下的击杀不能计入觉醒计数");
         check(!LifeHelper.isAwakened(player.getInventory().getItem(0)),
                 "一级器灵武器不能觉醒（缺的是魔力）");
 
-        // 二级武器 + 98 杀：只到 99，不能觉醒
+        // (2) 回归：1 级刷满杀敌数，升到 2 级后再杀一只 —— 依然不能觉醒
+        // 注意：不能用两次 enchant 来“升级”（会留下两条同名条目，读到的是第一条）。
+        // 这里直接造一把 2 级武器，把总杀敌数写成 150、觉醒计数写成 0，等价于“这些杀是 1 级时打的”。
+        ItemStack upgraded = new ItemStack(Items.IRON_SWORD);
+        upgraded.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.setKills(upgraded, 150);
+        LifeHelper.setKillsLv2(upgraded, 0);
+        LifeHelper.setOwner(upgraded, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, upgraded);
+        var zombieLegacy = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
+        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
+                new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                        zombieLegacy, player.damageSources().playerAttack(player)));
+        check(LifeHelper.killsLv2(player.getInventory().getItem(0)) == 1,
+                "2 级之后才计觉醒数，实际 " + LifeHelper.killsLv2(player.getInventory().getItem(0)));
+        check(!LifeHelper.isAwakened(player.getInventory().getItem(0)),
+                "1 级时刷满的杀敌数不能直接兑现觉醒");
+
+        // (3) 2 级状态下第 100 杀才觉醒
         ItemStack levelTwo = new ItemStack(Items.IRON_SWORD);
         levelTwo.enchant(ModEnchantments.LIFE.get(), 2);
-        LifeHelper.setKills(levelTwo, LifeHelper.AWAKEN_KILLS - 2);
+        LifeHelper.setKills(levelTwo, 99);
+        LifeHelper.setKillsLv2(levelTwo, LifeHelper.AWAKEN_KILLS - 1);
         LifeHelper.setOwner(levelTwo, player.getUUID(), player.getName().getString());
         player.getInventory().setItem(0, levelTwo);
-        net.minecraft.world.entity.Mob zombieTwo = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
+        check(!LifeHelper.canAwaken(player.getInventory().getItem(0)), "99 杀还不够");
+        var zombieTwo = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 3, 1, 3);
         com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
                 new net.minecraftforge.event.entity.living.LivingDeathEvent(
                         zombieTwo, player.damageSources().playerAttack(player)));
-        check(!LifeHelper.isAwakened(player.getInventory().getItem(0)), "99 杀还不够，第 100 杀才觉醒");
-
-        // 再杀一只 → 100 杀 → 觉醒
-        net.minecraft.world.entity.Mob zombieThree = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 3, 1, 3);
-        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
-                new net.minecraftforge.event.entity.living.LivingDeathEvent(
-                        zombieThree, player.damageSources().playerAttack(player)));
         check(LifeHelper.isAwakened(player.getInventory().getItem(0)),
-                "二级武器第 100 杀必须觉醒");
+                "二级状态下第 100 杀必须觉醒");
         helper.succeed();
     }
 

@@ -473,8 +473,13 @@ public final class PerkEffects {
             }
             AbstractArrow arrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
             arrow.setPos(player.getX(), player.getEyeY() - 0.1D, player.getZ());
-            Vec3 dir = target.getEyePosition().subtract(player.getEyePosition()).normalize();
-            arrow.shoot(dir.x, dir.y + 0.15D, dir.z, 3.0F, 0.0F);
+            /*
+             * 以前是「朝目标 + 固定上抬 0.15」，那是按原版重力拍的常数。
+             * 一旦这把弓有「无视重力 / 神速」，下坠变小，固定的上抬就会把箭送到目标头顶。
+             * 现在按**实际重力**算下坠补偿：t ≈ 水平距离 / 初速，drop = ½·g·t²。
+             */
+            Vec3 dir = auraAimDirection(player, target, 3.0F, auraGravityCut(weapon));
+            arrow.shoot(dir.x, dir.y, dir.z, 3.0F, 0.0F);
             arrow.setBaseDamage(Math.max(2.0D, player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.35D));
             level.addFreshEntity(arrow);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -490,6 +495,27 @@ public final class PerkEffects {
         state.nextMeleeTick = now + interval;
         player.attack(target);
         player.resetAttackStrengthTicker();
+    }
+
+    /** 杀戮光环的弓箭：按实际重力做的下坠补偿（越近越不该抬）。 */
+    static Vec3 auraAimDirection(ServerPlayer player, LivingEntity target, double speed, double gravityCut) {
+        Vec3 start = player.getEyePosition();
+        Vec3 to = target.getEyePosition().subtract(start);
+        double horizontal = Math.hypot(to.x, to.z);
+        // 原版箭矢每 tick 下坠 0.05，词条按比例削减
+        double gravity = 0.05D * (1.0D - Math.max(0.0D, Math.min(0.85D, gravityCut)));
+        double flightTicks = speed <= 0.0D ? 0.0D : horizontal / speed;
+        double drop = 0.5D * gravity * flightTicks * flightTicks;
+        return new Vec3(to.x, to.y + drop, to.z).normalize();
+    }
+
+    /** 这把武器对箭矢重力的削减比例（与 onArrowJoin 的算法保持一致）。 */
+    static double auraGravityCut(ItemStack weapon) {
+        double cut = (PerkSet.isEnabled(weapon, Perk.LOW_GRAVITY)
+                ? Math.min(0.75D, PerkSet.total(weapon, Perk.LOW_GRAVITY)) : 0.0D)
+                + (PerkSet.isEnabled(weapon, Perk.SWIFT)
+                ? Math.min(0.6D, PerkSet.total(weapon, Perk.SWIFT)) : 0.0D);
+        return Math.min(0.85D, cut);
     }
 
     private static LivingEntity nearestEnemy(ServerPlayer player, double radius) {

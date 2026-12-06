@@ -72,8 +72,22 @@ public final class EvolutionManager {
     }
 
     public static void tryOffer(ServerPlayer player, ItemStack weapon) {
-        if (OFFERS.containsKey(player.getUUID())) {
-            return; // 上一个还没选，机会先攒着
+        Offer pending = OFFERS.get(player.getUUID());
+        if (pending != null) {
+            ItemStack pendingWeapon = findWeapon(player, pending.weaponId());
+            if (pendingWeapon == null) {
+                // 那把武器已经不在背包里了：旧选择作废，别让它一直堵着新机会
+                OFFERS.remove(player.getUUID());
+            } else if (pending.weaponId().equals(LifeHelper.weaponIdOrNull(weapon))) {
+                /*
+                 * 还是同一把武器、上一次的选项一直没点：把菜单**重新发一遍**。
+                 * 之前这里直接 return，导致“杀敌数达标（又攒了一次机会）却什么都不提示”（用户报的 bug）。
+                 */
+                sendMenu(player, pendingWeapon);
+                return;
+            } else {
+                return; // 另一把武器的选择还挂着，机会先攒着
+            }
         }
         if (PerkSet.getInt(weapon, PerkSet.TAG_TOKENS) <= 0
                 && PerkSet.getInt(weapon, PerkSet.TAG_EPIC_TOKENS) <= 0) {
