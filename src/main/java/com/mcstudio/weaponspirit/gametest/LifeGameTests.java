@@ -2270,4 +2270,59 @@ public final class LifeGameTests {
         }
         helper.succeed();
     }
+
+    /**
+     * 用指令把杀敌数拉高后：机会要**攒着**，但选择只开一个（不能每 tick 刷屏、也不能开两套）。
+     *
+     * <p>用户报的现象：`/spirit kills 10000` 之后聊天框一次冒出好几条选择、互相打架。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void offerDoesNotSpamAndTokensAccumulate(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "offer-spam");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.getInventory().clearContent();
+
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.SUNNY);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        // 等价于“用指令把杀敌数拉到 5500”：跨过 5 个千杀里程碑
+        LifeHelper.setKills(sword, 5_500);
+        LifeHelper.setKillsLv2(sword, 5_500);
+        com.mcstudio.weaponspirit.evolution.PerkSet.setInt(sword,
+                com.mcstudio.weaponspirit.evolution.PerkSet.TAG_MILESTONES, 0);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+
+        var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 1);
+        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
+                new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                        zombie, player.damageSources().playerAttack(player)));
+
+        ItemStack held = player.getInventory().getItem(0);
+        int tokens = com.mcstudio.weaponspirit.evolution.PerkSet.getInt(held,
+                com.mcstudio.weaponspirit.evolution.PerkSet.TAG_TOKENS);
+        check(tokens >= 5, "跨过 5 个千杀里程碑应该攒下至少 5 次机会，实际 " + tokens);
+
+        int options = com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player).size();
+        check(options == 3 || options == 4, "同时只应开一套选择，实际选项数 " + options);
+
+        // 反复调用 tryOffer（等价于玩家每 tick 的调用）—— 不能把选项换掉、也不能报错
+        for (int i = 0; i < 40; i++) {
+            com.mcstudio.weaponspirit.evolution.EvolutionManager.tryOffer(player, held);
+        }
+        int again = com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player).size();
+        check(again == options, "反复 tryOffer 不能重开选择（会刷屏），实际 " + again + " vs " + options);
+
+        // 选一个 → 机会 -1，下一次选择才重开
+        check(com.mcstudio.weaponspirit.evolution.EvolutionManager.pick(player, 1), "选择必须成功");
+        int left = com.mcstudio.weaponspirit.evolution.PerkSet.getInt(held,
+                com.mcstudio.weaponspirit.evolution.PerkSet.TAG_TOKENS);
+        check(left == tokens - 1, "选一次只扣一次机会，实际 " + left + " / 之前 " + tokens);
+        check(com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player).size() >= 3,
+                "还有机会时应该立刻开下一次选择");
+        helper.succeed();
+    }
 }

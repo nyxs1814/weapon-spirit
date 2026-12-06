@@ -49,10 +49,6 @@ public final class LifeCommands {
                 .then(Commands.literal("kills")
                         .then(Commands.argument("value", IntegerArgumentType.integer(0))
                                 .executes(ctx -> setKills(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "value")))))
-                .then(Commands.literal("killslv2")
-                        .then(Commands.argument("value", IntegerArgumentType.integer(0))
-                                .executes(ctx -> setKillsLv2(ctx.getSource(),
-                                        IntegerArgumentType.getInteger(ctx, "value")))))
                 .then(Commands.literal("points")
                         .then(Commands.argument("value", DoubleArgumentType.doubleArg(0.0D))
                                 .executes(ctx -> setPoints(ctx.getSource(), DoubleArgumentType.getDouble(ctx, "value")))))
@@ -376,19 +372,6 @@ public final class LifeCommands {
         LifeHelper.setKillsLv2(stack, value);
         LifeHelper.setForceCount(stack, 0);
         source.sendSuccess(() -> Component.literal("杀敌数设为 " + value + "（含觉醒计数）"), false);
-        return 1;
-    }
-
-    /** 只改「2 级状态下的击杀数」（觉醒判定用的那个）。 */
-    private static int setKillsLv2(CommandSourceStack source, int value)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        ItemStack stack = held(source);
-        if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
-            return 0;
-        }
-        LifeHelper.setKillsLv2(stack, value);
-        source.sendSuccess(() -> Component.literal("觉醒计数（2 级击杀）设为 " + value), false);
         return 1;
     }
 

@@ -53,7 +53,7 @@ public final class EvolutionManager {
         }
         int tokens = PerkSet.getInt(weapon, PerkSet.TAG_TOKENS) + amount;
         PerkSet.setInt(weapon, PerkSet.TAG_TOKENS, tokens);
-        tryOffer(player, weapon);
+        announceNewChance(player, weapon);
     }
 
     /** 每跨过一个大阶段额外给一次「史诗保底」三选一。 */
@@ -63,6 +63,22 @@ public final class EvolutionManager {
         }
         int tokens = PerkSet.getInt(weapon, PerkSet.TAG_EPIC_TOKENS) + amount;
         PerkSet.setInt(weapon, PerkSet.TAG_EPIC_TOKENS, tokens);
+        announceNewChance(player, weapon);
+    }
+
+    /**
+     * 刚刚发出了新的进化机会：**喊一次**（或首次打开选择）。
+     *
+     * <p>如果已经有一个同一个武器的待选挂着，就只把菜单重发一次（提示“又有新机会了”），
+     * 不再新建第二个 offer —— 否则玩家会看到两套互不相干的选项。</p>
+     */
+    private static void announceNewChance(ServerPlayer player, ItemStack weapon) {
+        Offer pending = OFFERS.get(player.getUUID());
+        java.util.UUID weaponId = LifeHelper.weaponIdOrNull(weapon);
+        if (pending != null && weaponId != null && weaponId.equals(pending.weaponId())) {
+            sendMenu(player, weapon);
+            return;
+        }
         tryOffer(player, weapon);
     }
 
@@ -74,19 +90,18 @@ public final class EvolutionManager {
     public static void tryOffer(ServerPlayer player, ItemStack weapon) {
         Offer pending = OFFERS.get(player.getUUID());
         if (pending != null) {
-            ItemStack pendingWeapon = findWeapon(player, pending.weaponId());
-            if (pendingWeapon == null) {
+            if (findWeapon(player, pending.weaponId()) == null) {
                 // 那把武器已经不在背包里了：旧选择作废，别让它一直堵着新机会
                 OFFERS.remove(player.getUUID());
-            } else if (pending.weaponId().equals(LifeHelper.weaponIdOrNull(weapon))) {
-                /*
-                 * 还是同一把武器、上一次的选项一直没点：把菜单**重新发一遍**。
-                 * 之前这里直接 return，导致“杀敌数达标（又攒了一次机会）却什么都不提示”（用户报的 bug）。
-                 */
-                sendMenu(player, pendingWeapon);
-                return;
             } else {
-                return; // 另一把武器的选择还挂着，机会先攒着
+                /*
+                 * 已经有一个等玩家点的选择：**什么都不做**。
+                 *
+                 * 这里绝不能重发菜单 —— `tryOffer` 每 20 tick 都会被调一次，
+                 * 重发就会变成刷屏（用户报的“一次性出现多条选择、互相打架”）。
+                 * 新机会的提示交给 {@link #announceNewChance}：只有真的发了 token 才会喊一次。
+                 */
+                return;
             }
         }
         if (PerkSet.getInt(weapon, PerkSet.TAG_TOKENS) <= 0
