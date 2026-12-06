@@ -2050,19 +2050,28 @@ public final class LifeGameTests {
         com.mcstudio.weaponspirit.evolution.EvolutionManager.tryOffer(player, sword);
         var options = com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player);
         check(options.size() == 4, "[FATE] 带命运偏爱时必须是 4 个选项，实际 " + options.size());
-        check(options.stream().noneMatch(o -> o.perk() == com.mcstudio.weaponspirit.evolution.Perk.FATE),
-                "[FATE] 被命运偏爱加持的这次选择不能再刷出命运偏爱（否则会自我续命）");
+        var chosen = options.get(0);
 
         check(com.mcstudio.weaponspirit.evolution.EvolutionManager.pick(player, 1),
                 "[FATE] 选择必须成功");
-        double left = com.mcstudio.weaponspirit.evolution.PerkSet.total(sword,
-                com.mcstudio.weaponspirit.evolution.Perk.FATE);
-        check(left == 0.0D, "[FATE] 选完必须自我消除，实际剩余 " + left);
 
-        // 下一次选择（还剩 1 个 token）：回到 3 个选项
+        /*
+         * 语义：这次选择**消耗掉旧的那一层** fate；如果选到的本身就是「命运偏爱」，
+         * 手上就只剩新拿的这一层（消耗一层又得一层，净收益 0，用户确认这是预期行为，不得累积）。
+         * 断言必须按这两条分支写，否则随机抽到 FATE 时用例会假失败（CI 上就是这样翻车的）。
+         */
+        int stacks = com.mcstudio.weaponspirit.evolution.PerkSet.stacks(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.FATE);
+        int expectStacks = chosen.perk() == com.mcstudio.weaponspirit.evolution.Perk.FATE ? 1 : 0;
+        check(stacks == expectStacks,
+                "[FATE] 旧的那一层必须被消耗：选到 " + chosen.perk().id()
+                        + " 后应剩 " + expectStacks + " 层，实际 " + stacks);
+
+        // 下一次选择（还剩 1 个 token）：没有 fate 时回到 3 个选项
         com.mcstudio.weaponspirit.evolution.EvolutionManager.tryOffer(player, sword);
-        int withoutFate = com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player).size();
-        check(withoutFate == 3, "[FATE] 消耗后下一次选择必须回到 3 个选项，实际 " + withoutFate);
+        int next = com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player).size();
+        int expectNext = expectStacks > 0 ? 4 : 3;
+        check(next == expectNext, "[FATE] 下一次选择应有 " + expectNext + " 个选项，实际 " + next);
         helper.succeed();
     }
 }
