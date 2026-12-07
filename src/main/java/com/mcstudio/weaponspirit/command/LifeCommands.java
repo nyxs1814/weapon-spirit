@@ -182,6 +182,17 @@ public final class LifeCommands {
                 com.mcstudio.weaponspirit.evolution.PerkSet.getInt(stack, com.mcstudio.weaponspirit.evolution.PerkSet.TAG_TOKENS),
                 com.mcstudio.weaponspirit.evolution.PerkSet.getInt(stack, com.mcstudio.weaponspirit.evolution.PerkSet.TAG_REROLLS));
         source.sendSuccess(() -> Component.literal(text), false);
+        // 探针：把附魔条目逐条打出来，方便确认“器灵 2 级”到底是 1 条 II 还是两条 I
+        StringBuilder ench = new StringBuilder();
+        for (var entry : net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(stack).entrySet()) {
+            ench.append(net.minecraftforge.registries.ForgeRegistries.ENCHANTMENTS
+                    .getKey(entry.getKey())).append('=').append(entry.getValue()).append(' ');
+        }
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("INFO",
+                "info item=%s 杀敌=%d 2级杀=%d 等级=%d 已觉醒=%s 可觉醒=%s 附魔=[%s]",
+                stack.getItem(), LifeHelper.kills(stack), LifeHelper.killsLv2(stack),
+                LifeHelper.level(stack), LifeHelper.isAwakened(stack),
+                LifeHelper.canAwaken(stack), ench.toString().trim());
         return 1;
     }
 

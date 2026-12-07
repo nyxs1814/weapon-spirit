@@ -206,6 +206,8 @@ public final class LifeHelper {
     }
 
     public static void awaken(ItemStack stack, LifePersona persona) {
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("AWAKEN", "觉醒触发 item=%s 杀敌=%d 2级杀=%d 等级=%d 性格=%s",
+                stack.getItem(), kills(stack), killsLv2(stack), level(stack), persona);
         CompoundTag tag = stack.getOrCreateTag();
         tag.putBoolean(TAG_AWAKENED, true);
         tag.putInt(TAG_PERSONA, persona.ordinal());
