@@ -28,6 +28,10 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = LifeEnchant.MOD_ID)
 public final class DevScenario {
 
+    /** 布景开关：默认开，{@code -Dvessel.captureScenario=false} 可只留截图。 */
+    private static final boolean SCENARIO_ON =
+            !"false".equalsIgnoreCase(System.getProperty("vessel.captureScenario", "true"));
+
     private static final boolean ENABLED =
             "true".equalsIgnoreCase(System.getProperty("vessel.capture", "false"));
 
@@ -60,6 +64,10 @@ public final class DevScenario {
             LifeEnchant.LOGGER.info("[weapon_spirit] dev: tick hook alive, enabled={}", ENABLED);
         }
         if (!ENABLED || player == null) {
+            return;
+        }
+        // -Dvessel.captureScenario=false：只留截图器，不跑布景（单独看某个特效时用）
+        if (!SCENARIO_ON) {
             return;
         }
         elapsed++;
