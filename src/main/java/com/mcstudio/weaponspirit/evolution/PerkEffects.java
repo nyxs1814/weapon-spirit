@@ -873,7 +873,7 @@ public final class PerkEffects {
         if (!firstTime) {
             return;
         }
-        com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player, "godslayer");
+        com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, "godslayer");
         player.displayClientMessage(net.minecraft.network.chat.Component
                 .literal("枪尖每一寸都是血——「染血的朗基努斯之枪」")
                 .withStyle(net.minecraft.ChatFormatting.DARK_RED), false);

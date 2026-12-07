@@ -4,6 +4,7 @@ import com.mcstudio.weaponspirit.LifeEnchant;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * 成就发放。
@@ -76,6 +77,28 @@ public final class AdvancementGrants {
             LifeEnchant.LOGGER.debug("[weapon_spirit] 成就未推进：{}（可能已完成，或是没有存档的假玩家）", id);
         }
         return awarded;
+    }
+
+    /**
+     * 只有「已经觉醒的器灵 II」才允许发这条成就。
+     *
+     * <p>规则（用户要求）：**1 级器灵不触发任何器灵成就**。觉醒本身要求器灵 II + 100 杀，
+     * 所以这里把两个条件都显式判一遍，任何走这条入口的成就都不会被 1 级武器拿到。</p>
+     */
+    public static boolean grantForSpirit(ServerPlayer player, ItemStack weapon, String id) {
+        if (player == null || weapon == null || weapon.isEmpty()) {
+            return false;
+        }
+        if (!LifeHelper.isLifeWeapon(weapon)) {
+            return false;
+        }
+        if (LifeHelper.level(weapon) < 2) {
+            return false;
+        }
+        if (!LifeHelper.isAwakened(weapon)) {
+            return false;
+        }
+        return grant(player, id);
     }
 
     public static boolean grant(ServerPlayer player, String id) {

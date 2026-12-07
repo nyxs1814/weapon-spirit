@@ -75,14 +75,14 @@ public final class LifeEndgame {
         boolean witherDone = pd.getBoolean(PD_WITHER);
         boolean godDone = pd.getBoolean(PD_GOD);
         if (witherDone && godDone) {
-            AdvancementGrants.grant(player, AdvancementGrants.JESUS_AND_JUDAS);
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, com.mcstudio.weaponspirit.util.AdvancementGrants.JESUS_AND_JUDAS);
             awarded.add(AdvancementGrants.JESUS_AND_JUDAS);
         }
 
         // 2) 查拉图斯特拉：两个前置 + 灵魂充盈 + 末影龙
         if (victim instanceof EnderDragon && witherDone && godDone
                 && player.hasEffect(ModEffects.SOUL_FULL.get())) {
-            AdvancementGrants.grant(player, AdvancementGrants.ZARATHUSTRA);
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, com.mcstudio.weaponspirit.util.AdvancementGrants.ZARATHUSTRA);
             awarded.add(AdvancementGrants.ZARATHUSTRA);
             boolean first = !player.getPersistentData().getBoolean("life_zarathustra_done");
             if (first) {

@@ -26,7 +26,7 @@ public final class LifeProbe {
      * 排查开关：改成 true 就是“探针版”（日志写到桌面\临时日志），
      * 正式版保持 false —— 关闭时所有探针调用都是空操作，不产生任何文件。
      */
-    public static final boolean ENABLED = true;
+    public static final boolean ENABLED = false;
 
     private static final Path DIR = Paths.get(System.getProperty("user.home"), "Desktop", "临时日志");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");

@@ -574,19 +574,19 @@ public final class LifeGameTests {
     }
 
     /**
-     * 觉醒条件：**2 级状态下**累计击杀 100。
+     * 觉醒条件：**器灵 II + 普通击杀 100**（只有一个击杀计数，旧存档的击杀数直接算数）。
      *
-     * <p>用户报的 bug：1 级时刷满 100 杀，升到 2 级后杀一只就觉醒了。
-     * 现在 1 级期间的击杀不计入觉醒计数（总杀敌数照常涨，成长不受影响）。</p>
+     * <p>这样既不会出现“2 级却不觉醒”，也保持与老存档接轨。</p>
      */
     @GameTest(template = "empty", timeoutTicks = 80)
-    public static void awakeningNeedsHundredLevelTwoKills(GameTestHelper helper) {
+    public static void awakeningNeedsLevelTwoAndHundredKills(GameTestHelper helper) {
         var level = helper.getLevel();
         var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
         var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
         player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.getInventory().clearContent();
 
-        // (1) 一级武器：杀敌数照常累计，但永远不能觉醒（缺的是魔力）
+        // (1) 一级武器：杀敌数照常涨，但永远不能觉醒（先判附魔等级）
         ItemStack levelOne = new ItemStack(Items.IRON_SWORD);
         levelOne.enchant(ModEnchantments.LIFE.get(), 1);
         LifeHelper.setKills(levelOne, LifeHelper.AWAKEN_KILLS - 1);
@@ -598,44 +598,32 @@ public final class LifeGameTests {
                 new net.minecraftforge.event.entity.living.LivingDeathEvent(
                         zombieOne, player.damageSources().playerAttack(player)));
         check(LifeHelper.kills(player.getInventory().getItem(0)) == LifeHelper.AWAKEN_KILLS,
-                "一级武器也要能正常累计杀敌数，实际 " + LifeHelper.kills(player.getInventory().getItem(0)));
-        check(LifeHelper.killsLv2(player.getInventory().getItem(0)) == 0,
-                "1 级状态下的击杀不能计入觉醒计数");
+                "一级武器也要能正常累计杀敌数");
         check(!LifeHelper.isAwakened(player.getInventory().getItem(0)),
                 "一级器灵武器不能觉醒（缺的是魔力）");
 
-        // (2) 回归：1 级刷满杀敌数，升到 2 级后再杀一只 —— 依然不能觉醒
-        // 注意：不能用两次 enchant 来“升级”（会留下两条同名条目，读到的是第一条）。
-        // 这里直接造一把 2 级武器，把总杀敌数写成 150、觉醒计数写成 0，等价于“这些杀是 1 级时打的”。
-        ItemStack upgraded = new ItemStack(Items.IRON_SWORD);
-        upgraded.enchant(ModEnchantments.LIFE.get(), 2);
-        LifeHelper.setKills(upgraded, 150);
-        LifeHelper.setKillsLv2(upgraded, 0);
-        LifeHelper.setOwner(upgraded, player.getUUID(), player.getName().getString());
-        player.getInventory().setItem(0, upgraded);
-        var zombieLegacy = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
-        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
-                new net.minecraftforge.event.entity.living.LivingDeathEvent(
-                        zombieLegacy, player.damageSources().playerAttack(player)));
-        check(LifeHelper.killsLv2(player.getInventory().getItem(0)) == 1,
-                "2 级之后才计觉醒数，实际 " + LifeHelper.killsLv2(player.getInventory().getItem(0)));
-        check(!LifeHelper.isAwakened(player.getInventory().getItem(0)),
-                "1 级时刷满的杀敌数不能直接兑现觉醒");
-
-        // (3) 2 级状态下第 100 杀才觉醒
-        ItemStack levelTwo = new ItemStack(Items.IRON_SWORD);
-        levelTwo.enchant(ModEnchantments.LIFE.get(), 2);
-        LifeHelper.setKills(levelTwo, 99);
-        LifeHelper.setKillsLv2(levelTwo, LifeHelper.AWAKEN_KILLS - 1);
-        LifeHelper.setOwner(levelTwo, player.getUUID(), player.getName().getString());
-        player.getInventory().setItem(0, levelTwo);
-        check(!LifeHelper.canAwaken(player.getInventory().getItem(0)), "99 杀还不够");
-        var zombieTwo = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 3, 1, 3);
+        // (2) 二级武器 + 旧存档里已有的 150 杀：杀掉一只立刻觉醒（与旧档接轨）
+        ItemStack legacy = new ItemStack(Items.DIAMOND_SWORD);
+        legacy.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.setKills(legacy, 150);
+        LifeHelper.setOwner(legacy, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, legacy);
+        check(LifeHelper.canAwaken(player.getInventory().getItem(0)),
+                "等级 II + 150 杀必须满足觉醒条件");
+        var zombieTwo = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
         com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
                 new net.minecraftforge.event.entity.living.LivingDeathEvent(
                         zombieTwo, player.damageSources().playerAttack(player)));
         check(LifeHelper.isAwakened(player.getInventory().getItem(0)),
-                "二级状态下第 100 杀必须觉醒");
+                "二级武器杀敌数已达标时必须觉醒");
+
+        // (3) 二级武器 + 99 杀：还不够
+        ItemStack fresh = new ItemStack(Items.IRON_SWORD);
+        fresh.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.setKills(fresh, LifeHelper.AWAKEN_KILLS - 1);
+        LifeHelper.setOwner(fresh, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, fresh);
+        check(!LifeHelper.canAwaken(player.getInventory().getItem(0)), "99 杀还不够，第 100 杀才觉醒");
         helper.succeed();
     }
 
@@ -2290,7 +2278,6 @@ public final class LifeGameTests {
         LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
         // 等价于“用指令把杀敌数拉到 5500”：跨过 5 个千杀里程碑
         LifeHelper.setKills(sword, 5_500);
-        LifeHelper.setKillsLv2(sword, 5_500);
         com.mcstudio.weaponspirit.evolution.PerkSet.setInt(sword,
                 com.mcstudio.weaponspirit.evolution.PerkSet.TAG_MILESTONES, 0);
         player.getInventory().setItem(0, sword);
@@ -2410,7 +2397,6 @@ public final class LifeGameTests {
         LifeHelper.awaken(bow, LifePersona.SUNNY);
         LifeHelper.setOwner(bow, player.getUUID(), player.getName().getString());
         LifeHelper.setKills(bow, 20_000);
-        LifeHelper.setKillsLv2(bow, 20_000);
         player.getInventory().setItem(0, bow);
         player.getInventory().selected = 0;
 
@@ -2500,7 +2486,6 @@ public final class LifeGameTests {
         LifeHelper.awaken(awakened, LifePersona.SUNNY);
         LifeHelper.setOwner(awakened, player.getUUID(), player.getName().getString());
         LifeHelper.setKills(awakened, 120);
-        LifeHelper.setKillsLv2(awakened, 120);
         player.getInventory().setItem(0, awakened);
         var zombieTwo = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
         com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
@@ -2510,6 +2495,43 @@ public final class LifeGameTests {
                         .contains(com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_100),
                 "觉醒后杀敌数达标必须发「修罗之恋」，实际="
                         + com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player));
+        helper.succeed();
+    }
+
+    /**
+     * 用户规则：**1 级器灵不触发任何器灵成就**。
+     *
+     * <p>注意：GameTest 的假玩家没有真实连接，原版 `award()` 恒返回 false，
+     * 所以这里用我们自己的判定记录 {@code grantedIds} 来断言。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void levelOneSpiritGrantsNoAchievements(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "level-one-adv");
+
+        ItemStack one = new ItemStack(Items.IRON_SWORD);
+        one.enchant(ModEnchantments.LIFE.get(), 1);
+        LifeHelper.setKills(one, 5_000);
+        com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, one, com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_1000);
+        com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, one, com.mcstudio.weaponspirit.util.AdvancementGrants.RESTORED);
+        com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, one, com.mcstudio.weaponspirit.util.AdvancementGrants.PIERCE);
+        var afterLevelOne = com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player);
+        check(!afterLevelOne.contains(com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_1000)
+                && !afterLevelOne.contains(com.mcstudio.weaponspirit.util.AdvancementGrants.RESTORED)
+                && !afterLevelOne.contains(com.mcstudio.weaponspirit.util.AdvancementGrants.PIERCE),
+                "[ADV] 1 级器灵不能拿到任何成就，实际=" + afterLevelOne);
+
+        ItemStack two = new ItemStack(Items.IRON_SWORD);
+        two.enchant(ModEnchantments.LIFE.get(), 2);
+        com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, two, com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_100);
+        check(!com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player).contains(com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_100),
+                "[ADV] 2 级但没觉醒也不能拿成就");
+
+        ItemStack ready = new ItemStack(Items.IRON_SWORD);
+        ready.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(ready, LifePersona.SUNNY);
+        com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, ready, com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_100);
+        check(com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player).contains(com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_100),
+                "[ADV] 觉醒的 2 级器灵必须能拿成就，实际=" + com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player));
         helper.succeed();
     }
 }

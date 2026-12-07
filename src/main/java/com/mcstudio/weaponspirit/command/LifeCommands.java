@@ -189,8 +189,8 @@ public final class LifeCommands {
                     .getKey(entry.getKey())).append('=').append(entry.getValue()).append(' ');
         }
         com.mcstudio.weaponspirit.dev.LifeProbe.log("INFO",
-                "info item=%s 杀敌=%d 2级杀=%d 等级=%d 已觉醒=%s 可觉醒=%s 附魔=[%s]",
-                stack.getItem(), LifeHelper.kills(stack), LifeHelper.killsLv2(stack),
+                "info item=%s 杀敌=%d 等级=%d 已觉醒=%s 可觉醒=%s 附魔=[%s]",
+                stack.getItem(), LifeHelper.kills(stack),
                 LifeHelper.level(stack), LifeHelper.isAwakened(stack),
                 LifeHelper.canAwaken(stack), ench.toString().trim());
         return 1;
@@ -353,12 +353,12 @@ public final class LifeCommands {
         double percent = LifeGrowth.bonusPercent(points, yandere) * (LifeHelper.level(stack) >= 2 ? 2.0D : 1.0D);
         ServerPlayer self = source.getPlayerOrException();
         String text = String.format(Locale.ROOT,
-                "等级=%d 觉醒=%s 性格=%s 杀敌=%d 觉醒计数=%d/%d 耐久=%d/%d 有效进度=%.1f 加成=%.1f%% 主人=%s 强用=%d 挡刀=%d 狂热=%s 溢出=%.1f",
+                "等级=%d 觉醒=%s 性格=%s 杀敌=%d（觉醒需 %d） 耐久=%d/%d 有效进度=%.1f 加成=%.1f%% 主人=%s 强用=%d 挡刀=%d 狂热=%s 溢出=%.1f",
                 LifeHelper.level(stack),
                 LifeHelper.isAwakened(stack) ? "是" : "否",
                 persona == null ? "未觉醒" : persona.zhName(),
                 LifeHelper.kills(stack),
-                LifeHelper.killsLv2(stack),
+                LifeHelper.kills(stack),
                 LifeHelper.AWAKEN_KILLS,
                 stack.getMaxDamage() - stack.getDamageValue(),
                 stack.getMaxDamage(),
@@ -381,10 +381,8 @@ public final class LifeCommands {
         }
         LifeHelper.setKills(stack, value);
         LifeHelper.setPoints(stack, value);
-        // 觉醒只看「2 级状态下」的击杀数，所以这里一起写，否则调完杀敌数还是不会觉醒
-        LifeHelper.setKillsLv2(stack, value);
         LifeHelper.setForceCount(stack, 0);
-        source.sendSuccess(() -> Component.literal("杀敌数设为 " + value + "（含觉醒计数）"), false);
+        source.sendSuccess(() -> Component.literal("杀敌数设为 " + value), false);
         return 1;
     }
 

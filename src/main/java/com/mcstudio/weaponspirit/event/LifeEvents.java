@@ -669,8 +669,7 @@ public final class LifeEvents {
         }
         com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
                 com.mcstudio.weaponspirit.evolution.Perk.ENDER_HUNTER, 1.0D);
-        com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
-                com.mcstudio.weaponspirit.util.AdvancementGrants.END_HUNTER);
+        com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, com.mcstudio.weaponspirit.util.AdvancementGrants.END_HUNTER);
         player.sendSystemMessage(Component.literal("「" + weapon.getHoverName().getString()
                         + "」记住了末影人的位移气味——获得词条「末影猎杀者」")
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
@@ -721,23 +720,16 @@ public final class LifeEvents {
         boolean longIdle = lastUse > 0L && now - lastUse > LONG_IDLE_TICKS;
 
         int kills = LifeHelper.kills(weapon) + 1;
-        int killsLv2Before = LifeHelper.killsLv2(weapon);
         LifeHelper.setKills(weapon, kills);
-        // 觉醒只看「2 级状态下」的击杀：1 级刷满再升级不会一杀就觉醒
-        if (LifeHelper.level(weapon) >= 2) {
-            LifeHelper.setKillsLv2(weapon, LifeHelper.killsLv2(weapon) + 1);
-        }
-        com.mcstudio.weaponspirit.dev.LifeProbe.log("KILL", "击杀 item=%s 总杀=%d 2级杀=%d→%d 等级=%d 已觉醒=%s 可觉醒=%s",
-                weapon.getItem(), kills, killsLv2Before, LifeHelper.killsLv2(weapon),
-                LifeHelper.level(weapon), LifeHelper.isAwakened(weapon),
-                LifeHelper.canAwaken(weapon));
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("KILL", "击杀 item=%s 杀敌=%d 等级=%d 已觉醒=%s 可觉醒=%s",
+                weapon.getItem(), kills, LifeHelper.level(weapon),
+                LifeHelper.isAwakened(weapon), LifeHelper.canAwaken(weapon));
 
-        // 觉醒：**百杀 + 二级附魔**。之前是“第一次见血就觉醒”，导致一级武器也会觉醒开口说话（用户报的 bug）。
-        // 现在觉醒前只有数值在涨（且 tooltip 不显示），一级武器永远停在沉睡态。
+        // 觉醒：**器灵 II + 百杀**（先判附魔等级，不是二级就永远不觉醒）。
+        // 只用一个普通击杀数，所以旧存档里已有的击杀数照样算数。
         if (LifeHelper.canAwaken(weapon)) {
             LifeHelper.awaken(weapon, LifePersona.random(player.getRandom()));
-            com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
-                    com.mcstudio.weaponspirit.util.AdvancementGrants.ROOT);
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, com.mcstudio.weaponspirit.util.AdvancementGrants.ROOT);
             // 觉醒是必发事件，不走随机闲聊通道
             forceSpeak(player, weapon, LifeDialogues.Cat.AWAKEN);
         }
@@ -1421,21 +1413,24 @@ public final class LifeEvents {
      * 现在觉醒之前的击杀只累计数值；觉醒那一刻之后，每次击杀都会把已达成的里程碑补发一遍。</p>
      */
     private static void grantKillMilestones(ServerPlayer player, ItemStack weapon) {
-        if (weapon == null || weapon.isEmpty() || !LifeHelper.isAwakened(weapon)) {
+        /*
+         * 成就文案是「与器灵并肩」，所以**必须已经觉醒**，而觉醒的前提本来就是「器灵 II」。
+         * 这里两个条件都显式判一遍：1 级武器（永远不觉醒）不可能再拿到任何杀敌里程碑成就。
+         */
+        if (weapon == null || weapon.isEmpty()
+                || LifeHelper.level(weapon) < 2
+                || !LifeHelper.isAwakened(weapon)) {
             return;
         }
         int kills = LifeHelper.kills(weapon);
         if (kills >= 100) {
-            com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
-                    com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_100);
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_100);
         }
         if (kills >= 1_000) {
-            com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
-                    com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_1000);
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_1000);
         }
         if (kills >= 10_000) {
-            com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
-                    com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_10000);
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_10000);
         }
     }
 
@@ -1536,8 +1531,7 @@ public final class LifeEvents {
         }
         result.getTag().remove(TAG_RESTORED_PENDING);
         RESTORE_PENDING.remove(player.getUUID());
-        com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
-                com.mcstudio.weaponspirit.util.AdvancementGrants.RESTORED);
+        com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, result, com.mcstudio.weaponspirit.util.AdvancementGrants.RESTORED);
     }
 
     private static final java.util.Map<java.util.UUID, Integer> PIERCE_PENDING = new java.util.concurrent.ConcurrentHashMap<>();
@@ -1593,8 +1587,7 @@ public final class LifeEvents {
                     target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
                     24, 0.4D, 0.4D, 0.4D, 0.3D);
             shooter.displayClientMessage(Component.literal("护盾被撕开了").withStyle(ChatFormatting.LIGHT_PURPLE), true);
-            com.mcstudio.weaponspirit.util.AdvancementGrants.grant(shooter,
-                    com.mcstudio.weaponspirit.util.AdvancementGrants.PIERCE);
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(shooter, shooter.getMainHandItem(), com.mcstudio.weaponspirit.util.AdvancementGrants.PIERCE);
         });
     }
 
@@ -1709,8 +1702,7 @@ public final class LifeEvents {
             if (online) {
                 LifeNetwork.sendGuard(player, shattered, true);
                 forceSpeak(player, shattered, LifeDialogues.Cat.SAVE_SACRIFICE);
-                com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
-                        com.mcstudio.weaponspirit.util.AdvancementGrants.GUARD_SAVE);
+                com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, shattered, com.mcstudio.weaponspirit.util.AdvancementGrants.GUARD_SAVE);
             }
         } else {
             if (weapon.isDamageableItem() && maxDamage > 0) {
@@ -1719,8 +1711,7 @@ public final class LifeEvents {
             if (online) {
                 LifeNetwork.sendGuard(player, weapon, false);
                 forceSpeak(player, weapon, LifeDialogues.Cat.SAVE);
-                com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
-                        com.mcstudio.weaponspirit.util.AdvancementGrants.GUARD_SAVE);
+                com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, com.mcstudio.weaponspirit.util.AdvancementGrants.GUARD_SAVE);
             }
         }
     }
@@ -2336,8 +2327,7 @@ public final class LifeEvents {
                 actionBar(player, yandere, "「" + used.getHoverName().getString() + "」更强，这次放过你",
                         ChatFormatting.GRAY);
             }
-            com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
-                    com.mcstudio.weaponspirit.util.AdvancementGrants.YANDERE_OUTRANKED);
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, yandere, com.mcstudio.weaponspirit.util.AdvancementGrants.YANDERE_OUTRANKED);
             return false;
         }
         int force = LifeHelper.forceCount(used) + 1;
@@ -2387,6 +2377,7 @@ public final class LifeEvents {
 
     /** 病娇把别的器灵武器直接破碎成残片（保留全部进度）。 */
     private static void breakOtherWeapon(ServerPlayer player, ItemStack used) {
+        ItemStack yandere = findYandere(player, used);
         ItemStack snapshot = used.copy();
         removeFromInventory(player, used);
         ItemStack fragment = LifeHelper.createFragment(snapshot);
@@ -2396,8 +2387,9 @@ public final class LifeEvents {
         player.displayClientMessage(Component.literal("「" + snapshot.getHoverName().getString()
                         + "」被捏碎了，只留下一块残片")
                 .withStyle(ChatFormatting.DARK_PURPLE), true);
-        com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
-                com.mcstudio.weaponspirit.util.AdvancementGrants.YANDERE_BREAK);
+        if (yandere != null) {
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, yandere, com.mcstudio.weaponspirit.util.AdvancementGrants.YANDERE_BREAK);
+        }
     }
 
     private static ItemStack findYandere(ServerPlayer player, ItemStack used) {

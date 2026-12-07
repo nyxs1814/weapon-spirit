@@ -206,8 +206,7 @@ public final class LoyaltyHandler {
             level.playSound(null, owner.getX(), owner.getY(), owner.getZ(),
                     SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 0.9F, 1.2F);
             speakReturn(owner, spoken, cause);
-            com.mcstudio.weaponspirit.util.AdvancementGrants.grant(owner,
-                    com.mcstudio.weaponspirit.util.AdvancementGrants.LOYALTY);
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(owner, spoken, com.mcstudio.weaponspirit.util.AdvancementGrants.LOYALTY);
             forget(level, item.getUUID());
             return;
         }
@@ -307,8 +306,7 @@ public final class LoyaltyHandler {
             level.playSound(null, owner.getX(), owner.getY(), owner.getZ(),
                     SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 1.0F, 1.2F);
             speakReturn(owner, spoken, LifeHelper.RETURN_STOLEN);
-            com.mcstudio.weaponspirit.util.AdvancementGrants.grant(owner,
-                    com.mcstudio.weaponspirit.util.AdvancementGrants.LOYALTY);
+            com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(owner, spoken, com.mcstudio.weaponspirit.util.AdvancementGrants.LOYALTY);
             holder.sendSystemMessage(Component.literal("手里的武器挣脱着飞走了……")
                     .withStyle(ChatFormatting.DARK_GRAY));
         }

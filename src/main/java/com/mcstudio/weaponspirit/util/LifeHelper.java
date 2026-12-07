@@ -23,13 +23,6 @@ import java.util.UUID;
 public final class LifeHelper {
 
     public static final String TAG_KILLS = "life_kills";
-    /**
-     * 「2 级状态下」的击杀数：觉醒唯一看的计数。
-     *
-     * <p>之前觉醒用的是总击杀数，于是「1 级时已经刷满 100 杀、升到 2 级后随便杀一只」
-     * 会立刻觉醒（用户报的 bug）。现在只有 2 级状态下杀的才计入觉醒。</p>
-     */
-    public static final String TAG_KILLS_LV2 = "life_kills_lv2";
     public static final String TAG_POINTS = "life_points";
     public static final String TAG_OWNER = "life_owner";
     public static final String TAG_OWNER_NAME = "life_owner_name";
@@ -173,14 +166,6 @@ public final class LifeHelper {
         stack.getOrCreateTag().putInt(TAG_KILLS, Math.max(0, kills));
     }
 
-    /** 2 级状态下的击杀数（觉醒看这个）。 */
-    public static int killsLv2(ItemStack stack) {
-        return stack.hasTag() ? stack.getTag().getInt(TAG_KILLS_LV2) : 0;
-    }
-
-    public static void setKillsLv2(ItemStack stack, int kills) {
-        stack.getOrCreateTag().putInt(TAG_KILLS_LV2, Math.max(0, kills));
-    }
 
     public static void setPoints(ItemStack stack, double points) {
         stack.getOrCreateTag().putDouble(TAG_POINTS, Math.max(0.0D, points));
@@ -202,12 +187,16 @@ public final class LifeHelper {
      * 数值照常涨（不显示），tooltip 提示“还需要更多魔力”。
      */
     public static boolean canAwaken(ItemStack stack) {
-        return !isAwakened(stack) && level(stack) >= 2 && killsLv2(stack) >= AWAKEN_KILLS;
+        // 先确认够不够「魔力」（器灵 II），不够就永远不觉醒；够了再看普通击杀数
+        if (level(stack) < 2) {
+            return false;
+        }
+        return !isAwakened(stack) && kills(stack) >= AWAKEN_KILLS;
     }
 
     public static void awaken(ItemStack stack, LifePersona persona) {
-        com.mcstudio.weaponspirit.dev.LifeProbe.log("AWAKEN", "觉醒触发 item=%s 杀敌=%d 2级杀=%d 等级=%d 性格=%s",
-                stack.getItem(), kills(stack), killsLv2(stack), level(stack), persona);
+        com.mcstudio.weaponspirit.dev.LifeProbe.log("AWAKEN", "觉醒触发 item=%s 杀敌=%d 等级=%d 性格=%s",
+                stack.getItem(), kills(stack), level(stack), persona);
         CompoundTag tag = stack.getOrCreateTag();
         tag.putBoolean(TAG_AWAKENED, true);
         tag.putInt(TAG_PERSONA, persona.ordinal());
