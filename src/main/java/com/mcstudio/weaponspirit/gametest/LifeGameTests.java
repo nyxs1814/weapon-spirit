@@ -2688,4 +2688,46 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
+
+    /**
+     * 真的把 {@code /spirit info} 跑一遍。
+     *
+     * <p>这条指令曾经因为格式化串多传一个参数而抛
+     * {@code IllegalFormatConversionException}，而且只在**执行指令时**才炸，
+     * 编译期和普通单测都发现不了。这里让服务端命令分发器真执行一次。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void spiritInfoCommandRunsWithoutThrowing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.getInventory().clearContent();
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.setKills(sword, 1_500);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        LifeHelper.awaken(sword, com.mcstudio.weaponspirit.util.LifePersona.COLD);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+        player.setHealth(20.0F);
+
+        var dispatcher = level.getServer().getCommands().getDispatcher();
+        int result;
+        try {
+            // 指令根节点要权限 2，FakePlayer 默认没有，这里临时给到 4
+            result = dispatcher.execute("spirit info",
+                    player.createCommandSourceStack().withPermission(4));
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            helper.fail("[CMD] 执行 /spirit info 抛了命令异常: " + e.getMessage());
+            return;
+        } catch (RuntimeException e) {
+            helper.fail("[CMD] 执行 /spirit info 抛了运行时异常: " + e);
+            return;
+        }
+        check(result == 1, "[CMD] /spirit info 应该返回 1，实际 " + result);
+        helper.succeed();
+    }
+
 }

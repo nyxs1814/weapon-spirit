@@ -352,12 +352,12 @@ public final class LifeCommands {
         double points = LifeHelper.points(stack);
         double percent = LifeGrowth.bonusPercent(points, yandere) * (LifeHelper.level(stack) >= 2 ? 2.0D : 1.0D);
         ServerPlayer self = source.getPlayerOrException();
-        String text = String.format(Locale.ROOT,
-                "等级=%d 觉醒=%s 性格=%s 杀敌=%d（觉醒需 %d） 耐久=%d/%d 有效进度=%.1f 加成=%.1f%% 主人=%s 强用=%d 挡刀=%d 狂热=%s 溢出=%.1f",
+        // 参数表交给 LifeInfoText（纯字符串方法，单测直接盯着它）：
+        // 这里一旦多传/少传一个值，整张表就会错位，最终表现是 /spirit info 抛异常。
+        String text = com.mcstudio.weaponspirit.util.LifeInfoText.info(
                 LifeHelper.level(stack),
-                LifeHelper.isAwakened(stack) ? "是" : "否",
+                LifeHelper.isAwakened(stack),
                 persona == null ? "未觉醒" : persona.zhName(),
-                LifeHelper.kills(stack),
                 LifeHelper.kills(stack),
                 LifeHelper.AWAKEN_KILLS,
                 stack.getMaxDamage() - stack.getDamageValue(),
