@@ -2460,4 +2460,56 @@ public final class LifeGameTests {
                 "[ULT] 配置不允许耗碎时不碎");
         helper.succeed();
     }
+
+    /**
+     * 回归：杀敌里程碑成就（修罗之恋等）**必须已经觉醒才发**。
+     *
+     * <p>用户报的是“拿到修罗之恋，但钻石剑没觉醒”：觉醒现在要求『2 级状态下 100 杀』，
+     * 而成就之前只看总击杀数，于是 1 级期间刷满 100 只就会提前拿到。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void killMilestoneAdvancementRequiresAwakened(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "kills-adv");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.getInventory().clearContent();
+
+        // ① 1 级武器：总杀敌数从 99 → 100，但没有魔力，不发成就
+        ItemStack levelOne = new ItemStack(Items.DIAMOND_SWORD);
+        levelOne.enchant(ModEnchantments.LIFE.get(), 1);
+        LifeHelper.setKills(levelOne, 99);
+        LifeHelper.setOwner(levelOne, player.getUUID(), player.getName().getString());
+        player.getInventory().setItem(0, levelOne);
+        player.getInventory().selected = 0;
+        var zombieOne = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 1);
+        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
+                new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                        zombieOne, player.damageSources().playerAttack(player)));
+        check(LifeHelper.kills(player.getInventory().getItem(0)) >= 100,
+                "总杀敌数应该到 100，实际 " + LifeHelper.kills(player.getInventory().getItem(0)));
+        check(!LifeHelper.isAwakened(player.getInventory().getItem(0)), "1 级武器不该觉醒");
+        check(!com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player)
+                        .contains(com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_100),
+                "没觉醒时不能发「修罗之恋」，实际已发="
+                        + com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player));
+
+        // ② 已经觉醒 + 杀敌数够 → 立刻补发
+        ItemStack awakened = new ItemStack(Items.DIAMOND_SWORD);
+        awakened.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(awakened, LifePersona.SUNNY);
+        LifeHelper.setOwner(awakened, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(awakened, 120);
+        LifeHelper.setKillsLv2(awakened, 120);
+        player.getInventory().setItem(0, awakened);
+        var zombieTwo = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
+        com.mcstudio.weaponspirit.event.LifeEvents.onDeath(
+                new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                        zombieTwo, player.damageSources().playerAttack(player)));
+        check(com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player)
+                        .contains(com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_100),
+                "觉醒后杀敌数达标必须发「修罗之恋」，实际="
+                        + com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player));
+        helper.succeed();
+    }
 }

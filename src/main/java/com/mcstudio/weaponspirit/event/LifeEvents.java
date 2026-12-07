@@ -641,7 +641,7 @@ public final class LifeEvents {
         grantEnderHunter(player, weapon, victim, event.getSource().getDirectEntity());
         com.mcstudio.weaponspirit.evolution.PerkEffects.onKill(player, weapon, victim);
         handleKill(player, weapon, victim);
-        grantKillMilestones(player, LifeHelper.kills(weapon));
+        grantKillMilestones(player, weapon);
         com.mcstudio.weaponspirit.evolution.PerkEffects.checkGodSlayer(player, weapon, victim);
         // 隐藏线三个成就（大卫与歌莉娅 / 耶稣与犹大 / 查拉图斯特拉）
         LifeEndgame.onKill(player, weapon, victim);
@@ -1412,7 +1412,19 @@ public final class LifeEvents {
     }
 
     /** 杀敌里程碑成就：百杀 / 千杀 / 万杀。 */
-    private static void grantKillMilestones(ServerPlayer player, int kills) {
+    /**
+     * 杀敌里程碑成就（修罗之恋 / 千本樱 / 血色婚礼）。
+     *
+     * <p>成就文案是「**与器灵**并肩杀掉 N 个敌人」，所以**必须已经觉醒**才发。
+     * 之前只看总击杀数：1 级武器（没有魔力、永远不会觉醒）杀满 100 只也会拿到「修罗之恋」，
+     * 玩家看到的却是“成就到手但武器没觉醒”（用户报的问题）。
+     * 现在觉醒之前的击杀只累计数值；觉醒那一刻之后，每次击杀都会把已达成的里程碑补发一遍。</p>
+     */
+    private static void grantKillMilestones(ServerPlayer player, ItemStack weapon) {
+        if (weapon == null || weapon.isEmpty() || !LifeHelper.isAwakened(weapon)) {
+            return;
+        }
+        int kills = LifeHelper.kills(weapon);
         if (kills >= 100) {
             com.mcstudio.weaponspirit.util.AdvancementGrants.grant(player,
                     com.mcstudio.weaponspirit.util.AdvancementGrants.KILLS_100);
