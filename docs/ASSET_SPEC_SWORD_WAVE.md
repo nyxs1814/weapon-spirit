@@ -40,5 +40,28 @@ src/main/resources/assets/weapon_spirit/textures/particle/sword_wave_crescent.pn
 
 ## 当前版本
 
-现有 PNG 是程序化生成的（弧带 + 两端收尖 + 外圈柔光），可以先跑起来看手感；
-要更精细的手绘版，按上面的规格覆盖同名文件即可。
+当前 PNG 是 **2026-12-08 用户提供的手绘版**（512×256，白色 + 三级 alpha：
+全透明 64.8% / 半透明 34.2% / 全不透明 1.0%），已按上面的规格验证通过。
+
+要再更新，同名覆盖即可；渲染代码会自己读取新图，不用改 Java。
+
+## 实际渲染参数（改图后仍适用）
+
+| 项 | 值 |
+| --- | --- |
+| 尺寸 | 宽 2.3→3.4 格，高 ≈ 宽的 0.5 倍 |
+| 距离 | 离眼睛 1.1→2.4 格，整体在视线下方约 0.35 格 |
+| 寿命 | 11 tick（约 0.55 秒） |
+| 混合 | 本体常规 alpha（白天也看得清）+ 内芯加色（发光感） |
+| 深度 | 关闭深度测试（贴脸刀锋，保留会被地形裁掉） |
+| 左右 | 右起手：U 轴镜像 + 倾斜 −14°；左起手：+14° |
+
+## 验证方式（不用探针）
+
+`powershell
+.\gradlew.bat runClient -Pcapture -PcaptureWorld=capture -Dvessel.captureScenario=false
+`
+
+-Dvessel.captureScenario=false 会关掉大招布景、只留截图器，
+剑气演示会自己抬头看夜空并合成光刃，截图落在 
+un/captures/screenshots/cast-*.png。
