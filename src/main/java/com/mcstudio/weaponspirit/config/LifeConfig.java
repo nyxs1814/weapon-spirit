@@ -25,6 +25,8 @@ public final class LifeConfig {
     public static final ForgeConfigSpec.DoubleValue CHANCE_FACTOR_YANDERE;
     public static final ForgeConfigSpec.DoubleValue CHANCE_FACTOR_TAUNT;
     public static final ForgeConfigSpec.DoubleValue CHANCE_FACTOR_COLD;
+    /** 非必发台词的总倍率。 */
+    public static final ForgeConfigSpec.DoubleValue GLOBAL_CHANCE_FACTOR;
 
     // ---- 替死 ----
     public static final ForgeConfigSpec.IntValue GUARD_NORMAL_KILLS;
@@ -105,6 +107,8 @@ public final class LifeConfig {
         CHANCE_FACTOR_YANDERE = b.defineInRange("yandereFactor", 1.6D, 0.0D, 10.0D);
         CHANCE_FACTOR_TAUNT = b.defineInRange("tauntFactor", 1.0D, 0.0D, 10.0D);
         CHANCE_FACTOR_COLD = b.defineInRange("coldFactor", 0.4D, 0.0D, 10.0D);
+        GLOBAL_CHANCE_FACTOR = b.comment("所有非必发台词的总倍率（1.0 = 旧版密度，0.25 = 默认，比旧版安静四倍）。必发台词（觉醒/晋升/挡刀/破碎/维度/转移台……）不受影响。")
+                .defineInRange("globalChanceFactor", 0.25D, 0.0D, 10.0D);
         b.pop();
 
         b.comment("替死").push("guard");
@@ -237,6 +241,11 @@ public final class LifeConfig {
 
     public static double strongFoeMultiplier() {
         return loaded() ? STRONG_FOE_MULTIPLIER.get() : 100.0D;
+    }
+
+    /** 非必发台词的总倍率：1.0 = 旧版密度，默认 0.25。 */
+    public static double globalChanceFactor() {
+        return loaded() ? GLOBAL_CHANCE_FACTOR.get() : 0.25D;
     }
 
     public static double chanceFactor(com.mcstudio.weaponspirit.util.LifePersona persona) {

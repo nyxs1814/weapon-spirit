@@ -177,7 +177,9 @@ public final class LifeEvents {
             if (tryTalk(player, held, LifeDialogues.Cat.PERIODIC)) {
                 pd.putLong(PD_NEXT_TALK, now + 2400L + player.getRandom().nextInt(2400));
             } else {
-                pd.putLong(PD_NEXT_TALK, now + 600L);
+                // 判定失败后的重试间隔：原来只有 10 秒，挂机时几乎每 10 秒摇一次，
+                // 是“话说得太密”的主要来源之一，拉到 30 秒。
+                pd.putLong(PD_NEXT_TALK, now + 1200L);
             }
         }
 
@@ -1843,6 +1845,61 @@ public final class LifeEvents {
     /**
      * 找“守护者”：主手优先，其次副手、快捷栏、背包、护甲槽 —— 放背包里也能挡刀，不必手持。
      */
+    /** 死亡时快照的武器 NBT（key = 玩家 UUID），重生后第一刻取出来开口。 */
+    private static final java.util.Map<java.util.UUID, CompoundTag> PENDING_DEATH_WEAPON =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * 玩家真的死了（没被挡刀救回来）：把当时那把器灵快照下来，留到重生再说话。
+     *
+     * <p>死亡界面会盖住聊天框，死亡瞬间说的台词玩家基本看不见，所以这里只记账。
+     * 快照的是物品 NBT 副本，武器掉在原地/被岩浆吞了都不影响它把这句话说完。</p>
+     *
+     * <p>优先级 LOWEST：必须跑在 {@link #onPlayerDeath}（HIGHEST，挡刀会 setCanceled）之后，
+     * 否则每次挡刀成功都会误记一次死亡。</p>
+     */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void recordDeathWeapon(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide) {
+            return;
+        }
+        if (event.isCanceled()) {
+            return; // 挡刀救回来了，不是真的死
+        }
+        ItemStack weapon = findGuardian(player);
+        if (weapon == null) {
+            return;
+        }
+        PENDING_DEATH_WEAPON.put(player.getUUID(), weapon.copy().save(new CompoundTag()));
+    }
+
+    /** 重生：取出死亡时那份快照，让器灵说一句（走 tryTalk，吃概率与冷却）。 */
+    @SubscribeEvent
+    public static void onRespawn(net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        CompoundTag snapshot = PENDING_DEATH_WEAPON.remove(player.getUUID());
+        if (snapshot == null) {
+            return;
+        }
+        ItemStack weapon = ItemStack.of(snapshot);
+        if (weapon.isEmpty()) {
+            return;
+        }
+        tryTalk(player, weapon, LifeDialogues.Cat.PLAYER_DEATH);
+    }
+
+    /** 测试与诊断用：当前有没有挂着的死亡快照。 */
+    public static boolean hasPendingDeathWeapon(java.util.UUID playerId) {
+        return PENDING_DEATH_WEAPON.containsKey(playerId);
+    }
+
+    /** 测试用：清空死亡快照，避免用例之间互相影响。 */
+    public static void clearPendingDeathWeapons() {
+        PENDING_DEATH_WEAPON.clear();
+    }
+
     private static ItemStack findGuardian(ServerPlayer player) {
         ItemStack main = player.getMainHandItem();
         if (isGuardian(main)) {
@@ -2441,7 +2498,7 @@ public final class LifeEvents {
 
     private static boolean gated(LifeDialogues.Cat cat) {
         return switch (cat) {
-            case PERIODIC, IDLE, COMBAT, KILL, FRIENDLY, LONG_IDLE, SLEEP, FISH -> true;
+            case PERIODIC, IDLE, COMBAT, KILL, FRIENDLY, LONG_IDLE, SLEEP, FISH, PLAYER_DEATH -> true;
             default -> false;
         };
     }
@@ -2543,6 +2600,10 @@ public final class LifeEvents {
      */
     private static String decorate(LifePersona persona, LifeDialogues.Cat cat, String line,
                                    net.minecraft.util.RandomSource random) {
+        // 死亡台词一句颜文字都不要：阳光的 ✧ 脸、傲娇的哼脸、病娇的 ♡ 都会把气氛毁掉
+        if (cat == LifeDialogues.Cat.PLAYER_DEATH) {
+            return line;
+        }
         String decorated = decorate(persona, line, random);
         if (persona != LifePersona.YANDERE) {
             return decorated;

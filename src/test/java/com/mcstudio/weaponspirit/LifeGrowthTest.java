@@ -101,6 +101,29 @@ class LifeGrowthTest {
         }
     }
 
+    /** 玩家死亡台词：4 性格 × 高低好感两层都要有，且两层不能是同一句。 */
+    @Test
+    void everyPersonaLamentsPlayerDeathInBothLayers() {
+        RandomSource random = RandomSource.create(2026L);
+        for (LifePersona persona : LifePersona.values()) {
+            assertTrue(LifeDialogues.has(persona, LifeDialogues.Cat.PLAYER_DEATH, 0),
+                    "low-favor death line missing for " + persona);
+            assertTrue(LifeDialogues.has(persona, LifeDialogues.Cat.PLAYER_DEATH, 5_000),
+                    "high-favor death line missing for " + persona);
+            Set<String> layer0 = new HashSet<>();
+            Set<String> layer1 = new HashSet<>();
+            for (int i = 0; i < 40; i++) {
+                layer0.add(LifeDialogues.pick(persona, LifeDialogues.Cat.PLAYER_DEATH, random, 0));
+                layer1.add(LifeDialogues.pick(persona, LifeDialogues.Cat.PLAYER_DEATH, random, 5_000));
+            }
+            assertEquals(2, layer0.size(), persona + " should have 2 low-favor death lines");
+            assertEquals(2, layer1.size(), persona + " should have 2 high-favor death lines");
+            Set<String> overlap = new HashSet<>(layer0);
+            overlap.retainAll(layer1);
+            assertTrue(overlap.isEmpty(), persona + " low/high death lines must not be identical");
+        }
+    }
+
     @Test
     void personaWeightsCoverAllFourTypes() {
         RandomSource random = RandomSource.create(42L);

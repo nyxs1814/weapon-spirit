@@ -574,6 +574,67 @@ public final class LifeGameTests {
     }
 
     /**
+     * 玩家死亡台词：死亡时只记账，重生后才开口。
+     *
+     * <p>死亡界面会盖住聊天框，死亡瞬间说的话玩家看不到，所以
+     * {@code recordDeathWeapon} 只把武器 NBT 快照存起来，等 {@code onRespawn} 取出来说。
+     * 这里验证三件事：真死要留快照、挡刀救回来不能留、快照只消费一次。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void deathIsRememberedAndSpokenOnRespawn(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(4, 2, 4));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.getInventory().clearContent();
+        com.mcstudio.weaponspirit.event.LifeEvents.clearPendingDeathWeapons();
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.setKills(sword, 5_000);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        LifeHelper.awaken(sword, com.mcstudio.weaponspirit.util.LifePersona.COLD);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+        player.setHealth(20.0F);
+
+        // (1) 挡刀救回来的「死亡」不算死：不记账
+        var saved = new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                player, player.damageSources().magic());
+        saved.setCanceled(true);
+        com.mcstudio.weaponspirit.event.LifeEvents.recordDeathWeapon(saved);
+        check(!com.mcstudio.weaponspirit.event.LifeEvents.hasPendingDeathWeapon(player.getUUID()),
+                "[DEATH] 被挡刀救回来时不能记一笔死亡");
+
+        // (2) 真死：快照落地
+        var died = new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                player, player.damageSources().magic());
+        com.mcstudio.weaponspirit.event.LifeEvents.recordDeathWeapon(died);
+        check(com.mcstudio.weaponspirit.event.LifeEvents.hasPendingDeathWeapon(player.getUUID()),
+                "[DEATH] 真的死了必须留下武器快照，等重生再说");
+
+        // (3) 重生消费快照。发言频率调 0 = 硬静音，保证这条用例不往聊天框写字，
+        //     只验证「快照被取走、只取一次」这条链路。
+        LifeHelper.setChatMultiplier(player, 0.0D);
+        com.mcstudio.weaponspirit.event.LifeEvents.onRespawn(
+                new net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent(player, false));
+        check(!com.mcstudio.weaponspirit.event.LifeEvents.hasPendingDeathWeapon(player.getUUID()),
+                "[DEATH] 重生后快照必须被取走（不能每次重生都重复安慰）");
+        LifeHelper.setChatMultiplier(player, 1.0D);
+
+        // (4) 空手/普通武器死亡：不记账（没觉醒的器灵不说话）
+        player.getInventory().clearContent();
+        var plainDeath = new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                player, player.damageSources().magic());
+        com.mcstudio.weaponspirit.event.LifeEvents.recordDeathWeapon(plainDeath);
+        check(!com.mcstudio.weaponspirit.event.LifeEvents.hasPendingDeathWeapon(player.getUUID()),
+                "[DEATH] 身上没有觉醒器灵时不该记账");
+
+        com.mcstudio.weaponspirit.event.LifeEvents.clearPendingDeathWeapons();
+        helper.succeed();
+    }
+
+    /**
      * 觉醒条件：**器灵 II + 普通击杀 100**（只有一个击杀计数，旧存档的击杀数直接算数）。
      *
      * <p>这样既不会出现“2 级却不觉醒”，也保持与老存档接轨。</p>

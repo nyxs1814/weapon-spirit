@@ -20,22 +20,25 @@ public final class LifeDialogues {
 
     public enum Cat {
         AWAKEN(1.0, 0),
-        KILL(0.22, 300),
-        COMBAT(0.12, 900),
-        IDLE(0.25, 1200),
-        PERIODIC(0.2, 2400),
-        FRIENDLY(0.25, 600),
+        /** 击杀：连杀时每只都会判定，冷却必须够长，否则一刀砍死一群就是刷屏。 */
+        KILL(0.22, 200),
+        COMBAT(0.12, 400),
+        IDLE(0.25, 600),
+        PERIODIC(0.2, 1200),
+        FRIENDLY(0.25, 400),
         MILESTONE(1.0, 0),
         STRONG_FOE(1.0, 0),
-        LONG_IDLE(0.6, 3600),
-        NOT_OWNER(1.0, 200),
+        LONG_IDLE(0.6, 2400),
+        NOT_OWNER(1.0, 400),
         SAVE(1.0, 0),
         SAVE_SACRIFICE(1.0, 0),
         FRENZY_START(1.0, 0),
-        FRENZY_KILL(1.0, 100),
+        FRENZY_KILL(1.0, 200),
         FRENZY_END(1.0, 0),
         SLEEP(0.85, 1200),
         FISH(0.7, 1200),
+        /** 玩家死亡：死亡那一刻记账，重生后再开口；同一把武器 5 分钟内只安慰一次。 */
+        PLAYER_DEATH(0.7, 6000),
         ANVIL(1.0, 0),
         BROKEN(1.0, 0),
         RESTORED(1.0, 0),
@@ -72,13 +75,21 @@ public final class LifeDialogues {
             return chance;
         }
 
-        /** 闲聊概率：按性格系数缩放（阳光/病娇更爱说、高冷更沉默），由配置提供。 */
+        /**
+         * 闲聊概率：按性格系数缩放（阳光/病娇更爱说、高冷更沉默），再乘全局总倍率。
+         *
+         * <p>必发类别（chance = 1.0）原样返回，不吃全局倍率——觉醒 / 晋升 / 挡刀 / 破碎
+         * 这些关键时刻必须出声，不能因为“降频”变成有时沉默。</p>
+         */
         public double chance(LifePersona persona) {
             double base = chance;
             if (base >= 1.0D) {
                 return 1.0D;
             }
-            return Math.min(0.95D, base * com.mcstudio.weaponspirit.config.LifeConfig.chanceFactor(persona));
+            double scaled = base
+                    * com.mcstudio.weaponspirit.config.LifeConfig.chanceFactor(persona)
+                    * com.mcstudio.weaponspirit.config.LifeConfig.globalChanceFactor();
+            return Math.min(0.95D, scaled);
         }
 
         public int cooldownTicks() {
@@ -845,6 +856,19 @@ public final class LifeDialogues {
         put(LOW, LifePersona.YANDERE, Cat.RETURN_STOLEN,
                 "刚刚那个讨厌的家伙居然敢碰我……真恶心。只有小可爱能碰我哦♡",
                 "我拼命从那家伙手里挣脱出来了，小家伙。下次可别让我被别人摸到了♡");
+        // ---- 玩家死亡（低好感）：心疼但嘴上不认输 ----
+        put(LOW, LifePersona.TAUNT, Cat.PLAYER_DEATH,
+                "哈？这就躺下了？杂鱼就是杂鱼，连血条都看不住！……喂，快点爬起来回来捡我啊！",
+                "笨蛋！走位这么烂是想丢下我一个人吗？还不快点重生跑过来，装备都要被刷掉了！");
+        put(LOW, LifePersona.SUNNY, Cat.PLAYER_DEATH,
+                "呜哇！伙伴你还好吗？！别灰心，胜败乃兵家常事，拍拍身上的土重新出发吧！",
+                "哎呀，不小心翻车了呢。没关系的，我帮你看着掉落物，你复活了直接过来找我就好！");
+        put(LOW, LifePersona.COLD, Cat.PLAYER_DEATH,
+                "生命体征归零。……这就是你的极限了？复活后好好反思一下走位，持有者。",
+                "判断失误导致的败北。……还不算太晚，重整旗鼓再来吧，你还没到该倒下的时候。");
+        put(LOW, LifePersona.YANDERE, Cat.PLAYER_DEATH,
+                "哎呀呀，小家伙怎么这么快就碎掉了？真脆弱呢……快点醒过来吧，我还没玩够呢~",
+                "连这点小场面都撑不住吗，小可爱？快点复活跑回来哦，要是被别人把我捡走了，我可会生气的~");
         TIP_KILLS_LOW.put(LifePersona.YANDERE, "小可爱，我们已经一起清理掉 %s 个碍事的家伙了，越来越合拍了呢~");
         TIP_NEXT_LOW.put(LifePersona.YANDERE, "小家伙，再为我献上 %s 个祭品，我就能更彻底地掌控你了哦。（当前 +%s%%）");
         TIP_MAX_LOW.put(LifePersona.YANDERE, "终于练到头了。这下子，小可爱再也没办法摆脱我了呢。（+%s%%）");
@@ -990,6 +1014,19 @@ public final class LifeDialogues {
         put(HIGH, LifePersona.YANDERE, Cat.RETURN_STOLEN,
                 "刚刚那个卑贱的家伙居然敢碰我……真想洗干净。只有 Darling 能握着我，亲爱的♡",
                 "我拼命从那家伙手里挣脱出来了，吾爱。下次可千万别让我离开你的视线了♡");
+        // ---- 玩家死亡（高好感）：把主人当成自己没护住的失职 ----
+        put(HIGH, LifePersona.TAUNT, Cat.PLAYER_DEATH,
+                "喂……别开玩笑了，快醒醒！我、我才没有哭，只是风沙迷了眼！主、主人，你快点回来拿我啊……",
+                "真是个让人操心的笨蛋……这次是我没护住你。快点重生吧，亲爱的，我就在原地等你，哪也不去。");
+        put(HIGH, LifePersona.SUNNY, Cat.PLAYER_DEATH,
+                "主人！！对不起，都怪我不够强，没能替您挡下这一击……您快点回来，下次我绝对不会再让您受伤了！",
+                "请不要自责，主人！只要灵魂还在就能重新站起来，我会一直在这里守着您的装备，等您回家！");
+        put(HIGH, LifePersona.COLD, Cat.PLAYER_DEATH,
+                "吾主……！此身未能护您周全，实乃器灵之耻。请尽快重塑肉身归来，属下定当为您讨还这笔血债！",
+                "胜败不过轮回一瞬间，Master。这片大地还等着您去征服，快点醒来，握紧我再次向前吧。");
+        put(HIGH, LifePersona.YANDERE, Cat.PLAYER_DEATH,
+                "亲爱的……不要睡过去，求你了……！是谁？是谁敢把你变成这样的？！快点回来，吾爱，我要把它们全都剁碎为你陪葬！！",
+                "没关系的，Darling，死亡也无法把我们分开。快点重生回到我身边吧，我会把刚才碰过你的怪物……一个个全都撕成碎片♡");
         TIP_KILLS_HIGH.put(LifePersona.YANDERE, "亲爱的，我们已经一起清理掉 %s 个碍事的杂鱼了……全都是为了守护 Darling 哦。");
         TIP_NEXT_HIGH.put(LifePersona.YANDERE, "吾爱，再为我献上 %s 个祭品，我就能更完美地保护亲爱的了。（当前 +%s%%）");
         TIP_MAX_HIGH.put(LifePersona.YANDERE, "See the Vessel Guide (tutorial book) for functions and usage");

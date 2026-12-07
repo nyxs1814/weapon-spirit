@@ -55,6 +55,55 @@ class LifeGuardTest {
         }
     }
 
+    /**
+     * 默认全局倍率 0.25：非必发台词的判定概率要缩到原来的四分之一。
+     *
+     * <p>配置未加载时 {@code globalChanceFactor()} 返回内置默认值 0.25，
+     * 所以这里算出来的是“新装模组、没动过配置”的真实手感。</p>
+     */
+    @Test
+    void defaultGlobalFactorQuietensChatterToQuarter() {
+        assertEquals(0.25D, com.mcstudio.weaponspirit.config.LifeConfig.globalChanceFactor(), 1.0E-9D,
+                "default global factor must be 0.25");
+        // KILL 基础 0.22 × 阳光 1.6 × 0.25 = 0.088
+        assertEquals(0.088D, LifeDialogues.Cat.KILL.chance(LifePersona.SUNNY), 1.0E-9D,
+                "KILL/SUNNY should drop to 0.088");
+        // COMBAT 基础 0.12 × 高冷 0.4 × 0.25 = 0.012
+        assertEquals(0.012D, LifeDialogues.Cat.COMBAT.chance(LifePersona.COLD), 1.0E-9D,
+                "COMBAT/COLD should drop to 0.012");
+        // 旧版密度（×1.0）下的值，用来对照确认“确实是四分之一”
+        double oldKill = 0.22D * 1.6D;
+        assertEquals(oldKill / 4.0D, LifeDialogues.Cat.KILL.chance(LifePersona.SUNNY), 1.0E-9D,
+                "new density must be exactly a quarter of the old one");
+    }
+
+    /** 必发台词不吃全局倍率：降频不能把觉醒/挡刀变成“有时候不说话”。 */
+    @Test
+    void mandatoryCategoriesIgnoreGlobalFactor() {
+        for (LifeDialogues.Cat cat : LifeDialogues.Cat.values()) {
+            if (cat.chance() < 1.0D) {
+                continue;
+            }
+            for (LifePersona persona : LifePersona.values()) {
+                assertEquals(1.0D, cat.chance(persona), 1.0E-9D,
+                        cat + "/" + persona + " is mandatory and must stay at 1.0");
+            }
+        }
+    }
+
+    /** 防刷屏：连杀时每只都会判定，冷却必须够长（至少 8 秒）。 */
+    @Test
+    void chatterCategoriesHaveSpamCooldown() {
+        LifeDialogues.Cat[] spamProne = {
+                LifeDialogues.Cat.KILL, LifeDialogues.Cat.COMBAT, LifeDialogues.Cat.FRIENDLY,
+                LifeDialogues.Cat.IDLE, LifeDialogues.Cat.PERIODIC
+        };
+        for (LifeDialogues.Cat cat : spamProne) {
+            assertTrue(cat.cooldownTicks() >= 160,
+                    cat + " needs at least 8s cooldown to stop kill-streak spam, got " + cat.cooldownTicks());
+        }
+    }
+
     @Test
     void eventsAlwaysTriggerRegardlessOfPersona() {
         for (LifeDialogues.Cat cat : new LifeDialogues.Cat[]{
