@@ -102,7 +102,7 @@ public final class LifeClientSwordWave {
      * 「资源没打进包」和「渲染参数不对」。</p>
      */
     private static void checkTexture() {
-        var location = LifeClientTextures.SWORD_WAVE_CRESCENT;
+        var location = LifeClientTextures.GLOW_V2;
         try (var stream = Minecraft.getInstance().getResourceManager().getResource(location)
                 .orElseThrow(() -> new java.io.FileNotFoundException(location.toString())).open();
              NativeImage image = NativeImage.read(stream)) {
@@ -234,7 +234,7 @@ public final class LifeClientSwordWave {
             RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
                     GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                     GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            Billboards.begin(LifeClientTextures.SWORD_WAVE_CRESCENT);
+            Billboards.begin(LifeClientTextures.GLOW_V2);
             try {
                 for (Wave wave : ACTIVE) {
                     drawWave(pose, camRot, cam, wave, frame, scale);
@@ -269,78 +269,131 @@ public final class LifeClientSwordWave {
         float ease = 1.0F - (1.0F - t) * (1.0F - t);
         Vec3 dir = wave.dir();
         Vec3 up = new Vec3(0.0D, 1.0D, 0.0D);
-        Vec3 side = dir.cross(up);
-        if (side.lengthSqr() < 1.0E-6D) {
-            side = new Vec3(1.0D, 0.0D, 0.0D);
+        Vec3 normal = dir.cross(up);
+        if (normal.lengthSqr() < 1.0E-6D) {
+            normal = new Vec3(1.0D, 0.0D, 0.0D);
         }
-        side = side.normalize();
+        normal = normal.normalize();
 
         double travel = 1.1D + wave.length() * 0.28D * ease;
         double lateral = (wave.fromRight() ? 1.0D : -1.0D) * 0.30D * (1.0D - ease);
         Vec3 center = wave.origin()
                 .add(dir.scale(travel))
-                .add(side.scale(lateral))
+                .add(normal.scale(lateral))
                 .subtract(cam);
 
         /*
-         * 四边形**不面向相机**，而是立在「包含飞行方向的竖直平面」里（由 dir 与世界上方张成）。
+         * 弧带是**真几何**：在一张由「飞行方向 × 世界上方」张成的竖直平面里，
+         * 以 center 后面一点为圆心画一段圆弧，弧带中间厚、两端收尖。
          *
-         *  - 施法者站在正后方，视线几乎平行于这个平面 → 看到的是接近侧对的一条斜线；
-         *  - 旁观的玩家视线垂直于这个平面 → 看到完整的半月弧。
+         *  - 施法者站在正后方，视线平行于这个平面 → 只看到薄薄一条斜线；
+         *  - 旁观者视线垂直于平面 → 看到完整的半月弧。
          *
-         * 平面内的长轴故意斜着（左右交替翻向），所以自己看是“斜线”而不是竖线。
+         * 弧面靠顶点生成，不依赖任何新贴图（贴图只用工程里既有的柔光图做边缘衰减），
+         * 所以不会再出现“紫黑块”。
          */
-        double slant = Math.toRadians(wave.fromRight() ? 34.0D : -34.0D);
-        Vec3 longAxis = dir.scale(Math.sin(slant)).add(up.scale(Math.cos(slant))).normalize();
-        Vec3 shortAxis = dir.scale(-Math.cos(slant)).add(up.scale(Math.sin(slant))).normalize();
-
-        float width = (2.3F + 1.1F * t) * scale;   // 弧长（平面内）
-        float band = width * 0.50F;                // 弧带宽（平面内）
+        float radius = (1.05F + 0.55F * t) * scale;
+        float halfWidth = radius * 0.16F;              // 弧带半厚（平面内）
+        float arcSpan = (float) Math.toRadians(62.0D); // 弧张角一半
         float alpha = smoothstep(Math.min(1.0F, t / 0.12F)) * (float) Math.pow(1.0F - t, 1.5D);
 
         float[] rgb = tint(wave.persona());
-        float u0 = wave.fromRight() ? 1.0F : 0.0F;
-        float u1 = wave.fromRight() ? 0.0F : 1.0F;
+        float lean = wave.fromRight() ? 1.0F : -1.0F;   // 左右交替时整条弧的倾斜反向
 
         pose.pushPose();
         pose.translate(center.x, center.y, center.z);
         var matrix = pose.last().pose();
 
-        /*
-         * 厚度：沿平面法线叠三层。侧看时三层重合，弧面不变；
-         * 自己正对着看时三层并排，才呈现为一条有宽度的斜线。
-         */
         for (int layer = -1; layer <= 1; layer++) {
-            Vec3 offset = side.scale(layer * 0.075D);
-            float a = layer == 0 ? alpha * 0.92F : alpha * 0.50F;
-            emitQuad(matrix, offset, longAxis, shortAxis,
-                    width * 0.5F, band * 0.5F,
-                    rgb[0], rgb[1], rgb[2], a, u0, 0.18F, u1, 0.82F);
+            Vec3 shift = normal.scale(layer * 0.055D);
+            float layerAlpha = layer == 0 ? alpha * 1.0F : alpha * 0.70F;
+            emitArc(matrix, shift, dir, up, radius, halfWidth, arcSpan, lean,
+                    rgb[0], rgb[1], rgb[2], layerAlpha);
         }
         pose.popPose();
     }
 
-    /** 往 Billboards 已开启的批次里写一个平行四边形：中心偏移 + 两个平面内轴向量。 */
-    private static void emitQuad(org.joml.Matrix4f m, Vec3 offset, Vec3 longAxis, Vec3 shortAxis,
-                                 float halfLong, float halfShort,
-                                 float r, float g, float b, float alpha,
-                                 float u0, float v0, float u1, float v1) {
+    /**
+     * 写一段沿圆弧的四边形带。
+     *
+     * @param center   弧心（局部坐标，相对 pose 原点）
+     * @param dir      飞行方向（平面内）
+     * @param up       世界上方（平面内）
+     * @param radius   弧半径
+     * @param halfWidth 弧带半厚
+     * @param span     半张角（弧度）
+     * @param lean     左右倾斜：把整段弧绕平面法线掰一点，左右交替时明显不同
+     */
+    private static void emitArc(org.joml.Matrix4f m, Vec3 center, Vec3 dir, Vec3 up,
+                                float radius, float halfWidth, float span, float lean,
+                                float r, float g, float b, float alpha) {
+        final int steps = 9;
         var buffer = com.mojang.blaze3d.vertex.Tesselator.getInstance().getBuilder();
-        float ox = (float) offset.x;
-        float oy = (float) offset.y;
-        float oz = (float) offset.z;
-        float lx = (float) longAxis.x * halfLong;
-        float ly = (float) longAxis.y * halfLong;
-        float lz = (float) longAxis.z * halfLong;
-        float sx = (float) shortAxis.x * halfShort;
-        float sy = (float) shortAxis.y * halfShort;
-        float sz = (float) shortAxis.z * halfShort;
-        float a = Math.max(0.0F, Math.min(1.0F, alpha));
+        float leanRad = (float) Math.toRadians(lean * 20.0D);
+        float cosLean = (float) Math.cos(leanRad);
+        float sinLean = (float) Math.sin(leanRad);
 
-        // 左下 → 右下 → 右上 → 左上
-        buffer.vertex(m, ox - lx + sx, oy - ly + sy, oz - lz + sz).uv(u0, v0).color(r, g, b, a).endVertex();
-        buffer.vertex(m, ox + lx + sx, oy + ly + sy, oz + lz + sz).uv(u1, v0).color(r, g, b, a).endVertex();
-        buffer.vertex(m, ox + lx - sx, oy + ly - sy, oz + lz - sz).uv(u1, v1).color(r, g, b, a).endVertex();
-        buffer.vertex(m, ox - lx - sx, oy - ly - sy, oz - lz - sz).uv(u0, v1).color(r, g, b, a).endVertex();
+        // 平面内的两根轴：沿飞行方向(前) 与 世界上方
+        // 弧心放在 center 后方，弧朝前鼓出
+        Vec3 origin = center.add(dir.scale(-radius * 0.35D));
+
+        float[][] inner = new float[steps + 1][3];
+        float[][] outer = new float[steps + 1][3];
+        float[] bandV = new float[steps + 1];
+
+        for (int i = 0; i <= steps; i++) {
+            float u = i / (float) steps;                 // 0..1
+            float angle = (u * 2.0F - 1.0F) * span;      // -span..+span
+            // 中间厚、两端收尖
+            float taper = (float) Math.pow(Math.cos((u * 2.0F - 1.0F) * Math.PI * 0.5D), 0.7D);
+            float w = halfWidth * Math.max(0.05F, taper);
+
+            // 弧上的点：forward = cos(angle)，up = sin(angle)
+            float f = (float) Math.cos(angle) * radius;
+            float h = (float) Math.sin(angle) * radius;
+            // 平面内再按 lean 转一下
+            float ff = f * cosLean - h * sinLean;
+            float hh = f * sinLean + h * cosLean;
+
+            // 径向单位向量（用于弧带厚度）
+            float rf = (float) Math.cos(angle) * cosLean - (float) Math.sin(angle) * sinLean;
+            float rh = (float) Math.cos(angle) * sinLean + (float) Math.sin(angle) * cosLean;
+
+            float baseX = (float) (origin.x + dir.x * ff + up.x * hh);
+            float baseY = (float) (origin.y + dir.y * ff + up.y * hh);
+            float baseZ = (float) (origin.z + dir.z * ff + up.z * hh);
+
+            float nx = (float) (dir.x * rf + up.x * rh);
+            float ny = (float) (dir.y * rf + up.y * rh);
+            float nz = (float) (dir.z * rf + up.z * rh);
+
+            inner[i][0] = baseX - nx * w;
+            inner[i][1] = baseY - ny * w;
+            inner[i][2] = baseZ - nz * w;
+            outer[i][0] = baseX + nx * w;
+            outer[i][1] = baseY + ny * w;
+            outer[i][2] = baseZ + nz * w;
+            bandV[i] = taper;
+        }
+
+        for (int i = 0; i < steps; i++) {
+            float a0 = alpha * bandV[i];
+            float a1 = alpha * bandV[i + 1];
+            /*
+             * 只取柔光贴图中心的一竖条（u 固定 0.5，v 从 0.30 到 0.70）：
+             * 弧带横截面的柔边来自贴图，长度方向的收尖交给顶点 alpha。
+             * 早先把圆弧参数映射到 u 上，正好撞进贴图的边缘透明区，整条弧被吃没了。
+             */
+            vertex(buffer, m, inner[i], 0.5F, 0.34F, r, g, b, a0);
+            vertex(buffer, m, outer[i], 0.5F, 0.66F, r, g, b, a0);
+            vertex(buffer, m, outer[i + 1], 0.5F, 0.66F, r, g, b, a1);
+            vertex(buffer, m, inner[i + 1], 0.5F, 0.34F, r, g, b, a1);
+        }
+    }
+
+    private static void vertex(com.mojang.blaze3d.vertex.BufferBuilder buffer, org.joml.Matrix4f m,
+                               float[] p, float u, float v, float r, float g, float b, float a) {
+        buffer.vertex(m, p[0], p[1], p[2]).uv(u, v)
+                .color(r, g, b, Math.max(0.0F, Math.min(1.0F, a))).endVertex();
     }
 }
