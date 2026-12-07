@@ -147,8 +147,6 @@ public final class LifeClientSwordWave {
                 clientLevel.setDayTime(18_000L);
             }
         }
-        // 截图模式：全程抬头看夜空，把剑气衬在干净背景上（大招都在地面高度）
-        player.setXRot(-72.0F);
         if (ticks == 400) {
             var late = Minecraft.getInstance().level;
             if (late != null) {
@@ -160,10 +158,20 @@ public final class LifeClientSwordWave {
         }
         Vec3 look = player.getLookAngle();
         Vec3 eye = player.getEyePosition();
+        // 正前方：施法者视角看到的是“斜线”
         add(eye.x, eye.y, eye.z, (float) look.x, (float) look.y, (float) look.z,
                 (ticks / 6) % 2 == 1, LifePersona.COLD.ordinal(), 4.5F);
-        // 等大招表演（八连）全部走完再截图，否则整个画面都是大招的光，看不见剑气
-        if (ticks == 420) {
+        if (ticks % 12 == 0) {
+            // 横向飞：相机正好在它的侧面，看到的是“半月弧”
+            Vec3 right = new Vec3(-look.z, 0.0D, look.x);
+            if (right.lengthSqr() > 1.0E-6D) {
+                right = right.normalize();
+                add(eye.x, eye.y, eye.z, (float) right.x, 0.0F, (float) right.z,
+                        false, LifePersona.SUNNY.ordinal(), 4.5F);
+            }
+        }
+        // 截图排期：布景关掉时没有别的东西会触发截图，这里自己排一组
+        if (ticks == 90) {
             com.mcstudio.weaponspirit.dev.DevCapture.markCast();
         }
     }
@@ -222,27 +230,14 @@ public final class LifeClientSwordWave {
             RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
-            // 第一遍：本体用常规 alpha 混合 —— 白天的亮天空下加色会直接冲成白色看不见
+            // 常规 alpha 混合：白天的亮天空下纯加色会冲成白色看不见
             RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
                     GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                     GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
             Billboards.begin(LifeClientTextures.SWORD_WAVE_CRESCENT);
             try {
                 for (Wave wave : ACTIVE) {
-                    drawWave(pose, camRot, cam, wave, frame, scale, demo, false);
-                }
-            } finally {
-                Billboards.end();
-            }
-
-            // 第二遍：内芯用加色，给刃口一点发光的味道
-            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
-                    GlStateManager.DestFactor.ONE,
-                    GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
-            Billboards.begin(LifeClientTextures.SWORD_WAVE_CRESCENT);
-            try {
-                for (Wave wave : ACTIVE) {
-                    drawWave(pose, camRot, cam, wave, frame, scale, demo, true);
+                    drawWave(pose, camRot, cam, wave, frame, scale);
                 }
             } finally {
                 Billboards.end();
@@ -266,54 +261,86 @@ public final class LifeClientSwordWave {
      * @param demo 截图模式标记（现在只影响调用方，绘制本身按真实参数走）
      */
     private static void drawWave(PoseStack pose, Quaternionf camRot, Vec3 cam, Wave wave,
-                                 float frame, float scale, boolean demo, boolean corePass) {
+                                 float frame, float scale) {
         float t = (frame - wave.startTick()) / wave.life();
         if (t < 0.0F || t >= 1.0F) {
             return;
         }
         float ease = 1.0F - (1.0F - t) * (1.0F - t);
         Vec3 dir = wave.dir();
-        Vec3 side = new Vec3(-dir.z, 0.0D, dir.x);
+        Vec3 up = new Vec3(0.0D, 1.0D, 0.0D);
+        Vec3 side = dir.cross(up);
         if (side.lengthSqr() < 1.0E-6D) {
             side = new Vec3(1.0D, 0.0D, 0.0D);
         }
         side = side.normalize();
 
         double travel = 1.1D + wave.length() * 0.28D * ease;
-        double lateral = (wave.fromRight() ? 1.0D : -1.0D) * 0.45D * (1.0D - ease);
+        double lateral = (wave.fromRight() ? 1.0D : -1.0D) * 0.30D * (1.0D - ease);
         Vec3 center = wave.origin()
                 .add(dir.scale(travel))
                 .add(side.scale(lateral))
-                .add(0.0D, -0.35D + 0.10D * t, 0.0D)
                 .subtract(cam);
 
-        float yaw = (float) Math.toDegrees(Math.atan2(dir.x, dir.z));
-        float tilt = wave.fromRight() ? -14.0F : 14.0F;
-        float rot = yaw + 90.0F + tilt;
+        /*
+         * 四边形**不面向相机**，而是立在「包含飞行方向的竖直平面」里（由 dir 与世界上方张成）。
+         *
+         *  - 施法者站在正后方，视线几乎平行于这个平面 → 看到的是接近侧对的一条斜线；
+         *  - 旁观的玩家视线垂直于这个平面 → 看到完整的半月弧。
+         *
+         * 平面内的长轴故意斜着（左右交替翻向），所以自己看是“斜线”而不是竖线。
+         */
+        double slant = Math.toRadians(wave.fromRight() ? 34.0D : -34.0D);
+        Vec3 longAxis = dir.scale(Math.sin(slant)).add(up.scale(Math.cos(slant))).normalize();
+        Vec3 shortAxis = dir.scale(-Math.cos(slant)).add(up.scale(Math.sin(slant))).normalize();
 
-        float width = (2.3F + 1.1F * t) * scale;
-        float height = width * 0.50F;
+        float width = (2.3F + 1.1F * t) * scale;   // 弧长（平面内）
+        float band = width * 0.50F;                // 弧带宽（平面内）
         float alpha = smoothstep(Math.min(1.0F, t / 0.12F)) * (float) Math.pow(1.0F - t, 1.5D);
 
         float[] rgb = tint(wave.persona());
         float u0 = wave.fromRight() ? 1.0F : 0.0F;
         float u1 = wave.fromRight() ? 0.0F : 1.0F;
-        float outerAlpha = alpha * 0.92F;
 
         pose.pushPose();
         pose.translate(center.x, center.y, center.z);
         var matrix = pose.last().pose();
-        if (corePass) {
-            Billboards.billboard(matrix, camRot, 0.0F, 0.0F, 0.0F,
-                    width * 0.62F, height * 0.62F, rot,
-                    1.0F, 1.0F, 1.0F, alpha * 0.70F,
-                    u0, 0.08F, u1, 0.92F);
-        } else {
-            Billboards.billboard(matrix, camRot, 0.0F, 0.0F, 0.0F,
-                    width, height, rot,
-                    rgb[0], rgb[1], rgb[2], outerAlpha,
-                    u0, 0.0F, u1, 1.0F);
+
+        /*
+         * 厚度：沿平面法线叠三层。侧看时三层重合，弧面不变；
+         * 自己正对着看时三层并排，才呈现为一条有宽度的斜线。
+         */
+        for (int layer = -1; layer <= 1; layer++) {
+            Vec3 offset = side.scale(layer * 0.075D);
+            float a = layer == 0 ? alpha * 0.92F : alpha * 0.50F;
+            emitQuad(matrix, offset, longAxis, shortAxis,
+                    width * 0.5F, band * 0.5F,
+                    rgb[0], rgb[1], rgb[2], a, u0, 0.18F, u1, 0.82F);
         }
         pose.popPose();
+    }
+
+    /** 往 Billboards 已开启的批次里写一个平行四边形：中心偏移 + 两个平面内轴向量。 */
+    private static void emitQuad(org.joml.Matrix4f m, Vec3 offset, Vec3 longAxis, Vec3 shortAxis,
+                                 float halfLong, float halfShort,
+                                 float r, float g, float b, float alpha,
+                                 float u0, float v0, float u1, float v1) {
+        var buffer = com.mojang.blaze3d.vertex.Tesselator.getInstance().getBuilder();
+        float ox = (float) offset.x;
+        float oy = (float) offset.y;
+        float oz = (float) offset.z;
+        float lx = (float) longAxis.x * halfLong;
+        float ly = (float) longAxis.y * halfLong;
+        float lz = (float) longAxis.z * halfLong;
+        float sx = (float) shortAxis.x * halfShort;
+        float sy = (float) shortAxis.y * halfShort;
+        float sz = (float) shortAxis.z * halfShort;
+        float a = Math.max(0.0F, Math.min(1.0F, alpha));
+
+        // 左下 → 右下 → 右上 → 左上
+        buffer.vertex(m, ox - lx + sx, oy - ly + sy, oz - lz + sz).uv(u0, v0).color(r, g, b, a).endVertex();
+        buffer.vertex(m, ox + lx + sx, oy + ly + sy, oz + lz + sz).uv(u1, v0).color(r, g, b, a).endVertex();
+        buffer.vertex(m, ox + lx - sx, oy + ly - sy, oz + lz - sz).uv(u1, v1).color(r, g, b, a).endVertex();
+        buffer.vertex(m, ox - lx - sx, oy - ly - sy, oz - lz - sz).uv(u0, v1).color(r, g, b, a).endVertex();
     }
 }
