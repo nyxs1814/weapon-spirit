@@ -80,6 +80,8 @@ public final class LifeClientTextures {
     public static final ResourceLocation RIFT_SHARD = tex("particle/rift_purple_shard");
     /** 通用白色剑气弧。 */
     public static final ResourceLocation SLASH_WHITE = tex("particle/slash_white");
+    /** 半月光刃（剑气的正面表现）：白色 + alpha，靠顶点色染成性格色。 */
+    public static final ResourceLocation SWORD_WAVE_CRESCENT = tex("particle/sword_wave_crescent");
     /** 柔光爱心。 */
     public static final ResourceLocation HEART_SOFT = tex("particle/heart_soft");
     /** 切开的空间：内部纯黑 + 星点。 */
@@ -166,7 +168,8 @@ public final class LifeClientTextures {
             CLOUD_EDGE, CRACK_WHITE, FUNNEL_BODY_TEX, MAGIC_CIRCLE_ANIM, MAGIC_CIRCLE_STATIC,
             PILLAR_RISE, RIFT_GROUND, RUNESTONE_TEX, SLASH_ARC_PURPLE, SNOW_DRIFT,
             SUN_HALO_OUTER, VOID_GRIT,
-            YANDERE_SLASH_ARC, YANDERE_SLASH_TRAIL, YANDERE_SLASH_DUST, YANDERE_SLASH_DISTORT);
+            YANDERE_SLASH_ARC, YANDERE_SLASH_TRAIL, YANDERE_SLASH_DUST, YANDERE_SLASH_DISTORT,
+            SWORD_WAVE_CRESCENT);
 
     private LifeClientTextures() {
     }

@@ -41,6 +41,10 @@ public final class LifeRuntime {
         public long nextBlockTick;
         /** 空挥剑气（词条）的内置冷却：下一次允许打出的游戏刻。 */
         public long nextSwordWaveTick;
+        /** 下一次剑气从哪一侧挥出（false = 左，true = 右），每出一刀翻转一次。 */
+        public boolean waveFromRight;
+        /** 剑气**特效**的最小间隔（tick）。伤害有伤害的冷却，特效只要别一帧刷一片。 */
+        public long nextWaveVisualTick;
         /** 大招蓄力：结束刻与目标武器 id（0 表示没在蓄力）。 */
         public long chargeEndTick;
         public UUID chargeWeaponId;

@@ -623,9 +623,12 @@ public final class PerkEffects {
     /**
      * 空挥剑气（词条 sword_wave）：挥空也能打出一道**单体小剑气**。
      *
-     * <p>用户要求：用傲娇大招剑气的缩小版——一根、随性格上色、**不破坏地形**。
-     * 形状取前方一个窄锥（长 {@link #AIR_WAVE_LENGTH}、半宽 {@link #AIR_WAVE_HALF_WIDTH}），
-     * 伤害 = 攻击力 × 词条百分比（与命中版同源），内置 {@link #AIR_WAVE_COOLDOWN} 冷却防止刷帧。</p>
+     * <p>形状取前方一个窄锥（长 {@link #AIR_WAVE_LENGTH}、半宽 {@link #AIR_WAVE_HALF_WIDTH}），
+     * 伤害 = 攻击力 × 词条百分比（与命中版同源），内置 {@link #AIR_WAVE_COOLDOWN} 冷却防止刷伤害。</p>
+     *
+     * <p>**表现层**走 {@link #broadcastSlash}：左右交替的半月光刃，不再撒原版粒子。
+     * 伤害有冷却，特效只受 {@link #WAVE_VISUAL_COOLDOWN} 限制——所以“每一次挥砍都能看见剑气”，
+     * 但同一把刀不会因为连点而在同一次伤害窗口里叠出一堆特效。</p>
      */
     public static void airSwordWave(ServerPlayer player) {
         ItemStack weapon = player.getMainHandItem();
@@ -639,16 +642,16 @@ public final class PerkEffects {
         long now = level.getGameTime();
         com.mcstudio.weaponspirit.util.LifeRuntime.State state =
                 com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        // 特效先发（挥空这一刀本身就该看见剑气），伤害再按冷却结算
+        broadcastSlash(player, LifeHelper.personaOrCold(weapon), now, (float) AIR_WAVE_LENGTH);
         if (now < state.nextSwordWaveTick) {
             return;
         }
         state.nextSwordWaveTick = now + AIR_WAVE_COOLDOWN;
 
-        LifePersona persona = LifeHelper.personaOrCold(weapon);
         float damage = (float) (player.getAttributeValue(
                 net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * pct);
         Vec3 look = player.getLookAngle().normalize();
-        Vec3 origin = player.getEyePosition().add(look.scale(1.2D));
 
         boolean outer = IN_HANDLER.get();
         IN_HANDLER.set(Boolean.TRUE);
@@ -672,7 +675,6 @@ public final class PerkEffects {
         } finally {
             IN_HANDLER.set(outer);
         }
-        spawnAirWave(level, origin, look, persona);
     }
 
     /** 空挥剑气的长度（格）。 */
@@ -682,28 +684,37 @@ public final class PerkEffects {
     /** 空挥剑气的内置冷却（tick）。 */
     public static final long AIR_WAVE_COOLDOWN = 8L;
 
-    /** 一根随性格上色的剑气：沿前方中线拉一条粒子带 + 挥击音。 */
-    private static void spawnAirWave(ServerLevel level, Vec3 origin, Vec3 look, LifePersona persona) {
-        net.minecraft.core.particles.ParticleOptions tint = switch (persona) {
-            case SUNNY -> ParticleTypes.END_ROD;
-            case TAUNT -> ParticleTypes.CRIT;
-            case COLD -> ParticleTypes.SNOWFLAKE;
-            case YANDERE -> ParticleTypes.SOUL;
-        };
-        Vec3 right = new Vec3(-look.z, 0.0D, look.x).normalize();
-        int steps = 9;
-        for (int i = 0; i < steps; i++) {
-            double t = (i + 1.0D) / steps;
-            // 越远越收窄，像一道被拉长的弧
-            Vec3 point = origin.add(look.scale(AIR_WAVE_LENGTH * t));
-            level.sendParticles(tint, point.x, point.y, point.z, 2, 0.12D, 0.12D, 0.12D, 0.01D);
-            if (i % 2 == 0) {
-                level.sendParticles(ParticleTypes.SWEEP_ATTACK, point.x, point.y, point.z, 1,
-                        right.x * 0.4D, 0.0D, right.z * 0.4D, 0.0D);
-            }
+    /** 剑气特效的最小间隔（tick）：0.15 秒，保证“每挥一刀都有”，又不至于连点时糊成一片。 */
+    public static final long WAVE_VISUAL_COOLDOWN = 3L;
+
+    /**
+     * 广播一道**左右交替的半月光刃**给附近客户端（含自己）。
+     *
+     * <p>左右由服务端轮换并写进包里，所以所有客户端看到的方向一致。
+     * 纯表现层：不结算伤害、不碰方块，客户端关掉屏幕特效时也不会画。</p>
+     *
+     * @param length 剑气长度（格），决定光刃推进多远、扩散多大
+     */
+    private static void broadcastSlash(ServerPlayer player, LifePersona persona, long now, float length) {
+        com.mcstudio.weaponspirit.util.LifeRuntime.State state =
+                com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        if (now < state.nextWaveVisualTick) {
+            return;
         }
-        level.playSound(null, origin.x, origin.y, origin.z, net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP,
-                net.minecraft.sounds.SoundSource.PLAYERS, 0.55F, 1.25F);
+        state.nextWaveVisualTick = now + WAVE_VISUAL_COOLDOWN;
+
+        boolean fromRight = state.waveFromRight;
+        state.waveFromRight = !fromRight;   // 下一次换另一边
+
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 origin = player.getEyePosition().subtract(0.0D, 0.15D, 0.0D);
+        com.mcstudio.weaponspirit.net.LifeNetwork.sendSwordWave(player,
+                origin.x, origin.y, origin.z,
+                (float) look.x, (float) look.y, (float) look.z,
+                fromRight, persona.ordinal(), length);
+        player.level().playSound(null, origin.x, origin.y, origin.z,
+                net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.45F, 1.35F);
     }
 
     /** 供测试/排查：这支箭被登记的重力削减比例（0 = 没登记）。 */
@@ -731,9 +742,9 @@ public final class PerkEffects {
                 e -> e.isAlive() && !e.isSpectator() && !isFriendly(player, e))) {
             LifeEvents.applySecondaryDamage(player, victim, damage);
         }
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SWEEP_ATTACK,
-                center.getX(), center.getY() + center.getBbHeight() * 0.5D, center.getZ(),
-                24, radius * 0.5D, 0.3D, radius * 0.5D, 0.0D);
+        // 表现层：命中这一刀同样甩出一道半月光刃（不再用原版 SWEEP_ATTACK 粒子）
+        broadcastSlash(player, LifeHelper.personaOrCold(player.getMainHandItem()),
+                level.getGameTime(), (float) radius * 2.0F);
         } finally {
             IN_HANDLER.set(outer);
         }

@@ -134,6 +134,22 @@ public final class LifeNetwork {
                 })
                 .add();
 
+        CHANNEL.messageBuilder(SwordWaveFx.class, 21, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SwordWaveFx::encode)
+                .decoder(SwordWaveFx::decode)
+                .consumerMainThread((msg, ctx) -> {
+                    ctx.get().enqueueWork(() -> {
+                        if (FMLEnvironment.dist.isClient()) {
+                            com.mcstudio.weaponspirit.client.LifeClientSwordWave.add(
+                                    msg.x(), msg.y(), msg.z(),
+                                    msg.dirX(), msg.dirY(), msg.dirZ(),
+                                    msg.fromRight(), msg.persona(), msg.length());
+                        }
+                    });
+                    ctx.get().setPacketHandled(true);
+                })
+                .add();
+
         CHANNEL.messageBuilder(StopUsePacket.class, 20, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(StopUsePacket::encode)
                 .decoder(StopUsePacket::decode)
@@ -546,6 +562,46 @@ public final class LifeNetwork {
         public static BlackHoleFx decode(FriendlyByteBuf buffer) {
             return new BlackHoleFx(buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
                     buffer.readVarInt());
+        }
+    }
+
+    /**
+     * 一道剑气：起点、朝向、从哪一侧挥出、性格（上色）、长度。
+     *
+     * <p>左右交替由服务端决定并随包下发，这样同一个玩家的剑气在所有客户端看到的
+     * 方向是一致的，不会各算各的。</p>
+     */
+    public record SwordWaveFx(double x, double y, double z,
+                              float dirX, float dirY, float dirZ,
+                              boolean fromRight, int persona, float length) {
+        public static void encode(SwordWaveFx packet, FriendlyByteBuf buffer) {
+            buffer.writeDouble(packet.x());
+            buffer.writeDouble(packet.y());
+            buffer.writeDouble(packet.z());
+            buffer.writeFloat(packet.dirX());
+            buffer.writeFloat(packet.dirY());
+            buffer.writeFloat(packet.dirZ());
+            buffer.writeBoolean(packet.fromRight());
+            buffer.writeVarInt(packet.persona());
+            buffer.writeFloat(packet.length());
+        }
+
+        public static SwordWaveFx decode(FriendlyByteBuf buffer) {
+            return new SwordWaveFx(buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
+                    buffer.readFloat(), buffer.readFloat(), buffer.readFloat(),
+                    buffer.readBoolean(), buffer.readVarInt(), buffer.readFloat());
+        }
+    }
+
+    /** 把一道剑气广播给附近客户端（含自己）。 */
+    public static void sendSwordWave(ServerPlayer caster, double x, double y, double z,
+                                     float dirX, float dirY, float dirZ,
+                                     boolean fromRight, int persona, float length) {
+        var packet = new SwordWaveFx(x, y, z, dirX, dirY, dirZ, fromRight, persona, length);
+        for (ServerPlayer target : caster.server.getPlayerList().getPlayers()) {
+            if (target.level() == caster.level() && target.distanceTo(caster) <= 48.0D) {
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> target), packet);
+            }
         }
     }
 

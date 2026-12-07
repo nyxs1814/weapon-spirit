@@ -2730,4 +2730,56 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
+
+    /**
+     * 剑气表现层：**左右交替** + 特效节流。
+     *
+     * <p>左右由服务端轮换（{@code LifeRuntime.State.waveFromRight}），随包下发给客户端，
+     * 所以同一个玩家的剑气在所有客户端看到的方向一致。这里盯住轮换本身和节流阀门。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void swordWaveAlternatesSides(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "wave-side");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.getInventory().clearContent();
+
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.TAUNT);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(sword, 5_000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.SWORD_WAVE, 0.6D);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        state.waveFromRight = false;
+        state.nextWaveVisualTick = 0L;
+        state.nextSwordWaveTick = 0L;
+
+        // 第一刀：从左起手 → 状态翻到「右」
+        com.mcstudio.weaponspirit.evolution.PerkEffects.airSwordWave(player);
+        check(state.waveFromRight, "[WAVE] 第一刀从左起手，之后应轮到右");
+        long throttledUntil = state.nextWaveVisualTick;
+        check(throttledUntil > 0L, "[WAVE] 特效应有节流阀门，实际 " + throttledUntil);
+
+        // 第二刀放在节流窗口内：方向不能变（没真的出手），也不能重复计
+        helper.runAfterDelay(1, () -> {
+            com.mcstudio.weaponspirit.evolution.PerkEffects.airSwordWave(player);
+            check(state.waveFromRight,
+                    "[WAVE] 特效节流窗口内的连点不该消耗一次左右轮换");
+        });
+
+        // 第三刀等过节流窗口：这次要换到左边
+        helper.runAfterDelay(8, () -> {
+            com.mcstudio.weaponspirit.evolution.PerkEffects.airSwordWave(player);
+            check(!state.waveFromRight,
+                    "[WAVE] 过了节流窗口的第二道剑气必须换边（左右交替）");
+            helper.succeed();
+        });
+    }
+
 }
