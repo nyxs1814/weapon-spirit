@@ -2595,4 +2595,97 @@ public final class LifeGameTests {
                 "[ADV] 觉醒的 2 级器灵必须能拿成就，实际=" + com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player));
         helper.succeed();
     }
+
+    /**
+     * 发言频率等设置必须活过死亡。
+     *
+     * <p>Forge 在 {@code ServerPlayer#restoreFrom} 里只搬运 {@code PlayerPersisted} 子标签，
+     * 顶层键一律丢；这里就按同样的规则把设置袋搬到另一个玩家身上，确认读回来还是原值。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void settingsSurviveRespawn(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+
+        LifeHelper.setChatMultiplier(player, 0.37D);
+        check(Math.abs(LifeHelper.chatMultiplier(player) - 0.37D) < 1.0E-9D,
+                "[PREFS] 写进去就要能读出来");
+
+        // 设置必须落在 PERSISTED 子标签里，顶层不能留（顶层键死亡即丢）
+        check(player.getPersistentData().getCompound(LifeHelper.PERSISTED).contains("life_chat_mult"),
+                "[PREFS] 发言频率要写进 PlayerPersisted");
+        check(!player.getPersistentData().contains("life_chat_mult"),
+                "[PREFS] 顶层不能残留 life_chat_mult（死亡会被 Forge 丢掉）");
+
+        // 模拟 Forge 重生时的搬运：只有 PlayerPersisted 过去
+        var reborn = net.minecraftforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "ws_reborn_probe"));
+        reborn.getPersistentData().put(LifeHelper.PERSISTED,
+                player.getPersistentData().getCompound(LifeHelper.PERSISTED).copy());
+        check(Math.abs(LifeHelper.chatMultiplier(reborn) - 0.37D) < 1.0E-9D,
+                "[PREFS] 重生的玩家必须读到死亡前的发言频率");
+
+        // 开关类设置同理
+        LifeHelper.setPrefFlag(player, "life_no_chat", true);
+        check(LifeHelper.chatDisabled(player), "[PREFS] 武器聊天开关写不进去");
+        check(!player.getPersistentData().contains("life_no_chat"),
+                "[PREFS] 顶层不能残留 life_no_chat");
+
+        LifeHelper.setChatMultiplier(player, 1.0D);
+        LifeHelper.setPrefFlag(player, "life_no_chat", false);
+        helper.succeed();
+    }
+
+    /** 旧存档把设置存在顶层：读到就要搬进 PlayerPersisted，玩家不用重新调一遍。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void legacyTopLevelSettingsMigrate(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+
+        player.getPersistentData().remove(LifeHelper.PERSISTED);
+        player.getPersistentData().remove("life_chat_mult");
+        player.getPersistentData().putDouble("life_chat_mult", 0.62D);
+
+        check(Math.abs(LifeHelper.chatMultiplier(player) - 0.62D) < 1.0E-9D,
+                "[PREFS] 旧存档的顶层倍率要能读出来");
+        check(player.getPersistentData().getCompound(LifeHelper.PERSISTED).contains("life_chat_mult"),
+                "[PREFS] 读到旧顶层值后要搬进 PlayerPersisted");
+        check(!player.getPersistentData().contains("life_chat_mult"),
+                "[PREFS] 搬完要删掉顶层键，避免以后又读到旧值");
+
+        LifeHelper.setChatMultiplier(player, 1.0D);
+        helper.succeed();
+    }
+
+    /**
+     * 灵体转移台：占用形状必须和 12 格高的模型一致。
+     *
+     * <p>用默认整块形状时，遮挡形状也是 16³，贴墙摆放会把邻居朝向它的那一面剔除，
+     * 玩家从上方看就直接看进墙里（透视）。这里守住「遮挡形状不是满方块」这条底线。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void transferTableDoesNotCullNeighbourFaces(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var rel = new net.minecraft.core.BlockPos(2, 1, 2);
+        helper.setBlock(rel, com.mcstudio.weaponspirit.registry.ModTransferStation.TABLE.get());
+
+        var state = helper.getBlockState(rel);
+        var abs = helper.absolutePos(rel);
+        var occlusion = state.getOcclusionShape(level, abs);
+
+        check(Math.abs(occlusion.max(net.minecraft.core.Direction.Axis.Y) - 0.75D) < 1.0E-6D,
+                "[TABLE] 遮挡形状高度必须和 12 格模型一致，实际 " + occlusion.max(
+                        net.minecraft.core.Direction.Axis.Y));
+        // 底面本来就该是满的（用来剔除下方方块的顶面），真正要守的是四个侧面和顶面：
+        // 侧面一旦被当成满面，墙朝向它的那一面就会被剔除 → 透视。
+        for (var dir : new net.minecraft.core.Direction[]{
+                net.minecraft.core.Direction.UP, net.minecraft.core.Direction.NORTH,
+                net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.WEST,
+                net.minecraft.core.Direction.EAST}) {
+            check(!net.minecraft.world.level.block.Block.isFaceFull(occlusion, dir),
+                    "[TABLE] " + dir + " 方向不能是满面，否则贴墙会剔除墙面导致透视");
+        }
+        helper.succeed();
+    }
+
 }

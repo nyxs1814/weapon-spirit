@@ -29,6 +29,18 @@ public class SpiritTransferTableBlock extends Block implements EntityBlock {
     private static final int LIGHT_IDLE = 7;
     private static final int LIGHT_GLOW = 12;
 
+    /**
+     * 与模型一致的占用盒子：整块占地，但只到 12 格高（和模型 {@code to: [16,12,16]} 对齐）。
+     *
+     * <p>**必须重写 {@code getShape}**：不重写时方块用的是默认整块 16³ 的形状，
+     * 遮挡形状也就是 16³，于是贴墙摆放时邻方块（墙）朝向它的那一面会被整体剔除，
+     * 从上方看过去就直接看进了墙体内 —— 也就是“透视”。</p>
+     *
+     * <p>原版附魔台是同样的几何，做法也是这一句 {@code getShape}，没有别的花招。</p>
+     */
+    private static final net.minecraft.world.phys.shapes.VoxelShape SHAPE =
+            Block.box(0.0D, 0.0D, 0.0D, 16.0D, 12.0D, 16.0D);
+
     public SpiritTransferTableBlock() {
         super(Properties.of()
                 .mapColor(MapColor.COLOR_PURPLE)
@@ -36,6 +48,19 @@ public class SpiritTransferTableBlock extends Block implements EntityBlock {
                 .requiresCorrectToolForDrops()
                 .sound(SoundType.STONE)
                 .lightLevel(state -> LIGHT_IDLE));
+    }
+
+    /** 占用 / 碰撞 / 遮挡都用这个盒子（12 格高），邻方块的面因此不会被误剔除。 */
+    @Override
+    public net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state, BlockGetter level,
+                                                               BlockPos pos,
+                                                               net.minecraft.world.phys.shapes.CollisionContext context) {
+        return SHAPE;
+    }
+
+    @Override
+    public boolean useShapeForLightOcclusion(BlockState state) {
+        return true;
     }
 
     @Override

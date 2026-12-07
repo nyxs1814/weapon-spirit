@@ -58,7 +58,7 @@ public final class LifePanel {
                 LifeHelper.personaOrCold(weapon).ordinal(),
                 !LifeHelper.terrainFxDisabled(player),
                 (float) LifeHelper.chatMultiplier(player),
-                !player.getPersistentData().getBoolean("life_no_screenfx"),
+                !LifeHelper.prefFlag(player, "life_no_screenfx"),
                 !LifeHelper.bloodFxDisabled(player),
                 rows, offers));
     }
@@ -115,8 +115,8 @@ public final class LifePanel {
             case "terrain" -> "life_no_terrain";
             default -> "life_no_chat";
         };
-        boolean next = !player.getPersistentData().getBoolean(tag);
-        player.getPersistentData().putBoolean(tag, next);
+        boolean next = !LifeHelper.prefFlag(player, tag);
+        LifeHelper.setPrefFlag(player, tag, next);
         player.displayClientMessage(net.minecraft.network.chat.Component
                 .literal(switch (key) {
                     case "fx" -> "屏幕特效：";

@@ -55,20 +55,84 @@ public final class LifeHelper {
     /** 「染血的朗基努斯之枪」标记：达成弑神者后打在武器上。 */
     public static final String TAG_BLOOD_LONGINUS = "life_blood_longinus";
 
+    /**
+     * Forge 在**重生 / 换维度**时只搬运这个子标签，顶层键一律丢弃
+     * （见 {@code ServerPlayer#restoreFrom}：它只 copy {@code PlayerPersisted}）。
+     *
+     * <p>所以玩家设置（发言频率、各种开关）必须放在这里面，否则死一次就全部回到默认值。</p>
+     */
+    public static final String PERSISTED = "PlayerPersisted";
+
+    /** 取「跨死亡」的设置袋，没有就建一个。 */
+    public static CompoundTag prefs(net.minecraft.world.entity.player.Player player) {
+        CompoundTag pd = player.getPersistentData();
+        var existing = pd.get(PERSISTED);
+        if (existing instanceof CompoundTag bag) {
+            return bag;
+        }
+        CompoundTag bag = new CompoundTag();
+        pd.put(PERSISTED, bag);
+        return bag;
+    }
+
+    /**
+     * 读一个设置：先看 PERSISTED 里有没有，再看旧存档放在顶层的同名键。
+     *
+     * <p>老版本把设置写在顶层，死亡就丢。这里读到旧键会顺手搬进 PERSISTED 并删掉顶层键，
+     * 所以更新后玩家不用重新调一遍（只要他还没死过）。</p>
+     */
+    public static boolean prefFlag(net.minecraft.world.entity.player.Player player, String key) {
+        CompoundTag bag = prefs(player);
+        if (bag.contains(key)) {
+            return bag.getBoolean(key);
+        }
+        CompoundTag pd = player.getPersistentData();
+        if (pd.contains(key)) {
+            boolean legacy = pd.getBoolean(key);
+            bag.putBoolean(key, legacy);
+            pd.remove(key);
+            return legacy;
+        }
+        return false;
+    }
+
+    public static void setPrefFlag(net.minecraft.world.entity.player.Player player, String key, boolean value) {
+        prefs(player).putBoolean(key, value);
+        player.getPersistentData().remove(key);
+    }
+
+    public static double prefDouble(net.minecraft.world.entity.player.Player player, String key, double fallback) {
+        CompoundTag bag = prefs(player);
+        if (bag.contains(key)) {
+            return bag.getDouble(key);
+        }
+        CompoundTag pd = player.getPersistentData();
+        if (pd.contains(key)) {
+            double legacy = pd.getDouble(key);
+            bag.putDouble(key, legacy);
+            pd.remove(key);
+            return legacy;
+        }
+        return fallback;
+    }
+
+    public static void setPrefDouble(net.minecraft.world.entity.player.Player player, String key, double value) {
+        prefs(player).putDouble(key, value);
+        player.getPersistentData().remove(key);
+    }
+
     /** 发言频率倍率（0 = 完全不说话，1 = 默认，2 = 两倍）。 */
     public static double chatMultiplier(net.minecraft.world.entity.player.Player player) {
-        var pd = player.getPersistentData();
-        return pd.contains("life_chat_mult") ? Math.max(0.0D, Math.min(2.0D, pd.getDouble("life_chat_mult"))) : 1.0D;
+        return Math.max(0.0D, Math.min(2.0D, prefDouble(player, "life_chat_mult", 1.0D)));
     }
 
     public static void setChatMultiplier(net.minecraft.world.entity.player.Player player, double value) {
-        player.getPersistentData().putDouble("life_chat_mult",
-                Math.max(0.0D, Math.min(2.0D, value)));
+        setPrefDouble(player, "life_chat_mult", Math.max(0.0D, Math.min(2.0D, value)));
     }
 
     /** 染血之枪的粒子开关（关掉只影响视觉）。 */
     public static boolean bloodFxDisabled(net.minecraft.world.entity.player.Player player) {
-        return player.getPersistentData().getBoolean("life_no_bloodfx");
+        return prefFlag(player, "life_no_bloodfx");
     }
 
     /**
@@ -84,7 +148,7 @@ public final class LifeHelper {
 
     /** 玩家是否关掉了「武器聊天」。所有台词出口都要先过这一关。 */
     public static boolean chatDisabled(net.minecraft.world.entity.player.Player player) {
-        return player.getPersistentData().getBoolean("life_no_chat");
+        return prefFlag(player, "life_no_chat");
     }
 
     public static boolean hasBloodLonginus(ItemStack stack) {
@@ -245,11 +309,11 @@ public final class LifeHelper {
 
     /** 玩家自己关掉的大招地形破坏（面板开关）。 */
     public static boolean terrainFxDisabled(net.minecraft.world.entity.player.Player player) {
-        return player.getPersistentData().getBoolean("life_no_terrain");
+        return prefFlag(player, "life_no_terrain");
     }
 
     public static void setTerrainFxDisabled(net.minecraft.world.entity.player.Player player, boolean disabled) {
-        player.getPersistentData().putBoolean("life_no_terrain", disabled);
+        setPrefFlag(player, "life_no_terrain", disabled);
     }
 
     /**

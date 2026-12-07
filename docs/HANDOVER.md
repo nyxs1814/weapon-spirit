@@ -129,6 +129,18 @@ src/main/resources/
 | LONG_IDLE | 120 秒 | 重新拿起武器的第一句话 |
 | PLAYER_DEATH | 5 分钟 | 同一把武器不要反复安慰 |
 
+#### 4.2.4 玩家设置的存放位置（重要）
+**玩家设置一律写进 `PlayerPersisted` 子标签，不能写在 persistentData 顶层。**
+
+Forge 的 `ServerPlayer#restoreFrom` 在重生 / 换维度时只搬运 `PlayerPersisted`，
+顶层键会被直接丢掉（表现为“调好的发言频率死一次就回默认”）。
+统一入口在 `LifeHelper`：`prefs()` / `prefFlag()` / `setPrefFlag()` /
+`prefDouble()` / `setPrefDouble()`，并且在读取时会自动把旧存档放在顶层的同名键搬进来。
+
+当前走设置袋的键：`life_chat_mult`、`life_no_chat`、`life_no_screenfx`、
+`life_no_bloodfx`、`life_no_terrain`。
+冷却、计时、坐标缓存、箭矢倍率这类**当场状态**仍然留在顶层（死亡重置是预期行为）。
+
 #### 4.2.3 玩家死亡台词
 - `trigger`：玩家真死（挡刀救回来的不算）→ `LifeEvents.recordDeathWeapon` 只把武器 NBT 快照存档；
   **重生后** `LifeEvents.onRespawn` 才开口（死亡界面会盖住聊天框，当场说玩家看不见）。
