@@ -9,14 +9,13 @@ public final class LifeStage {
     private static final int[] DEFAULT_ANCHORS = {0, 100, 1_000, 10_000, 20_000, 30_000, 40_000, 50_000};
 
     /** 每个性格的 0..8 阶段名（索引 1 = 百杀、2 = 千杀、3 = 万杀）。 */
-    private static final String[] SUNNY = {"初遇", "初识", "熟悉", "恋慕", "依赖", "眷恋", "痴迷", "依存", "永恒"};
-    private static final String[] TAUNT = {"初遇", "眼熟", "还凑合", "有点在意", "嘴硬", "舍不得", "口是心非",
-            "勉强承认你！", "姑且算是唯一吧！"};
-    private static final String[] COLD = {"陌生", "观察", "合格", "可用", "信任", "托付", "羁绊", "真爱", "唯一"};
-    private static final String[] YANDERE = {"注视", "喜爱", "爱不释手", "至死不渝", "不容拒绝", "只看我就好了",
-            "我爱你我爱你我爱你...", "（翻找数据栈中）这种东西也配定义我的爱？！", "已超出int类型上限？？"};
-    private static final String[] NEUTRAL = {"初醒", "见血", "成势", "锋利", "凶名", "传说", "神话", "不灭", "永恒"};
-
+    // 存 id 而不是文本：这些数组是静态初始化，写死文本会把语言冻结
+    // （文本由 label(...) 按当前语言解析）
+    private static final String[] SUNNY = {"ui.LifeStage.12.0", "ui.LifeStage.12.1", "ui.LifeStage.12.2", "ui.LifeStage.12.3", "ui.LifeStage.12.4", "ui.LifeStage.12.5", "ui.LifeStage.12.6", "ui.LifeStage.12.7", "ui.LifeStage.12.8"};
+    private static final String[] TAUNT = {"ui.LifeStage.12.0", "ui.LifeStage.13.1", "ui.LifeStage.13.2", "ui.LifeStage.13.3", "ui.LifeStage.13.4", "ui.LifeStage.13.5", "ui.LifeStage.13.6", "ui.LifeStage.14.0", "ui.LifeStage.14.1"};
+    private static final String[] COLD = {"ui.LifeStage.15.0", "ui.LifeStage.15.1", "ui.LifeStage.15.2", "ui.LifeStage.15.3", "ui.LifeStage.15.4", "ui.LifeStage.15.5", "ui.LifeStage.15.6", "ui.LifeStage.15.7", "ui.LifeStage.15.8"};
+    private static final String[] YANDERE = {"ui.LifeStage.16.0", "ui.LifeStage.16.1", "ui.LifeStage.16.2", "ui.LifeStage.16.3", "ui.LifeStage.16.4", "ui.LifeStage.16.5", "ui.LifeStage.17.0", "ui.LifeStage.17.1", "ui.LifeStage.17.2"};
+    private static final String[] NEUTRAL = {"ui.LifeStage.18.0", "ui.LifeStage.18.1", "ui.LifeStage.18.2", "ui.LifeStage.18.3", "ui.LifeStage.18.4", "ui.LifeStage.18.5", "ui.LifeStage.18.6", "ui.LifeStage.18.7", "ui.LifeStage.12.8"};
     private LifeStage() {
     }
 
@@ -68,17 +67,17 @@ public final class LifeStage {
 
     /** 阶段名（用于 tooltip 文案），按性格取不同的说法。 */
     public static String label(int stage) {
-        return NEUTRAL[Math.min(NEUTRAL.length - 1, Math.max(0, stage))];
+        return WsText.get(NEUTRAL[Math.min(NEUTRAL.length - 1, Math.max(0, stage))]);
     }
 
     public static String label(LifePersona persona, int stage) {
-        String[] names = switch (persona) {
+        String[] ids = switch (persona) {
             case SUNNY -> SUNNY;
             case TAUNT -> TAUNT;
             case COLD -> COLD;
             case YANDERE -> YANDERE;
         };
-        return names[Math.min(names.length - 1, Math.max(0, stage))];
+        return WsText.get(ids[Math.min(ids.length - 1, Math.max(0, stage))]);
     }
 
     public static int defaultCount() {

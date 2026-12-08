@@ -100,15 +100,15 @@ public final class LifeEmpower {
             return;
         }
         player.displayClientMessage(Component.literal("「" + itemName + "」→「"
-                        + target.getName().getString() + "」：生命上限 +" + (int) (100 * strength)
-                        + " · 攻击 +" + (int) (10 * strength) + " · 护甲 +" + (int) (10 * strength))
+                        + target.getName().getString() + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEmpower.103.0") + (int) (100 * strength)
+                        + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEmpower.104.0") + (int) (10 * strength) + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEmpower.104.1") + (int) (10 * strength))
                 .withStyle(ChatFormatting.DARK_PURPLE), true);
     }
 
     /** 对玩家使用时的一句提示。 */
     public static void refusePlayer(Player player, String itemName) {
         if (player != null) {
-            player.displayClientMessage(Component.literal("「" + itemName + "」只对生物有效，不能对玩家使用")
+            player.displayClientMessage(Component.literal("「" + itemName + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEmpower.111.1"))
                     .withStyle(ChatFormatting.GRAY), true);
         }
     }

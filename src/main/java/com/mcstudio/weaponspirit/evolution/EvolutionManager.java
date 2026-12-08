@@ -75,6 +75,7 @@ public final class EvolutionManager {
      * 不再新建第二个 offer —— 否则玩家会看到两套互不相干的选项。</p>
      */
     private static void announceNewChance(ServerPlayer player, ItemStack weapon) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         com.mcstudio.weaponspirit.dev.LifeProbe.log("EVO", "announceNewChance 已挂起待选=%s", OFFERS.containsKey(player.getUUID()));
         Offer pending = OFFERS.get(player.getUUID());
         java.util.UUID weaponId = LifeHelper.weaponIdOrNull(weapon);
@@ -91,6 +92,7 @@ public final class EvolutionManager {
     }
 
     public static void tryOffer(ServerPlayer player, ItemStack weapon) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         Offer pending = OFFERS.get(player.getUUID());
         if (pending != null) {
             if (findWeapon(player, pending.weaponId()) == null) {
@@ -120,6 +122,7 @@ public final class EvolutionManager {
 
     /** 开一次选择；epic = 史诗保底（三个选项都至少史诗）。 */
     private static void open(ServerPlayer player, ItemStack weapon, boolean epic) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         boolean fate = PerkSet.total(weapon, Perk.FATE) > 0.0D;
         int count = BASE_OPTIONS + (fate ? 1 : 0);
         boolean ultimateUnlocked = UltimateManager.unlocked(weapon);
@@ -160,6 +163,7 @@ public final class EvolutionManager {
     }
 
     public static void sendMenu(ServerPlayer player, ItemStack weapon) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         Offer offer = OFFERS.get(player.getUUID());
         if (offer == null) {
             return;
@@ -173,13 +177,13 @@ public final class EvolutionManager {
                 com.mcstudio.weaponspirit.util.LifeDialogues.Cat.EVOLVE_HINT, player.getRandom(),
                 com.mcstudio.weaponspirit.util.LifeHelper.kills(weapon));
         if (hint == null || hint.isEmpty()) {
-            hint = "我有变化了。打开面板看看吧。";
+            hint = com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.176.0");
         }
         player.sendSystemMessage(Component.literal("「" + name + "」 ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(String.format(java.util.Locale.ROOT, hint,
-                                offer.epic() ? "（史诗保底）" : "", rerolls))
+                                offer.epic() ? com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.180.0") : "", rerolls))
                         .withStyle(persona.color())));
-        player.sendSystemMessage(Component.literal("　→ 按 H 打开词条面板选择")
+        player.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.182.0"))
                 .withStyle(ChatFormatting.DARK_GRAY));
         for (int i = 0; i < offer.options().size(); i++) {
             PerkSet.Instance instance = offer.options().get(i);
@@ -191,12 +195,13 @@ public final class EvolutionManager {
                             .withUnderlined(true));
             player.sendSystemMessage(line);
         }
-        player.sendSystemMessage(Component.literal("[重掷（剩 " + rerolls + "）]")
+        player.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.194.0") + rerolls + "）]")
                 .withStyle(Style.EMPTY.withColor(ChatFormatting.YELLOW).withUnderlined(true)
                         .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/spiritevo reroll"))));
     }
 
     public static boolean reroll(ServerPlayer player) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         Offer offer = OFFERS.get(player.getUUID());
         if (offer == null) {
             return false;
@@ -208,7 +213,7 @@ public final class EvolutionManager {
         }
         int bank = PerkSet.getInt(weapon, PerkSet.TAG_REROLLS);
         if (bank <= 0) {
-            player.sendSystemMessage(Component.literal("没有重掷次数了。").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.211.0")).withStyle(ChatFormatting.RED));
             return false;
         }
         PerkSet.setInt(weapon, PerkSet.TAG_REROLLS, bank - 1);
@@ -217,19 +222,20 @@ public final class EvolutionManager {
     }
 
     public static boolean pick(ServerPlayer player, int index) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         Offer offer = OFFERS.get(player.getUUID());
         if (offer == null) {
-            player.sendSystemMessage(Component.literal("现在没有待选的进化。").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.222.0")).withStyle(ChatFormatting.RED));
             return false;
         }
         ItemStack weapon = findWeapon(player, offer.weaponId());
         if (weapon == null) {
             OFFERS.remove(player.getUUID());
-            player.sendSystemMessage(Component.literal("那把武器不在背包里了，进化机会先留着。").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.228.0")).withStyle(ChatFormatting.RED));
             return false;
         }
         if (index < 1 || index > offer.options().size()) {
-            player.sendSystemMessage(Component.literal("没有这个选项。").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.232.0")).withStyle(ChatFormatting.RED));
             return false;
         }
         PerkSet.Instance chosen = offer.options().get(index - 1);
@@ -252,7 +258,7 @@ public final class EvolutionManager {
         applyAttackSpeed(player, weapon);
         LifeEvents.forceSpeak(player, weapon, LifeDialogues.Cat.EVOLVE,
                 PerkText.name(chosen), PerkText.describe(chosen));
-        player.sendSystemMessage(Component.literal("已获得：" + PerkText.name(chosen) + " · " + PerkText.rarity(chosen))
+        player.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.255.0") + PerkText.name(chosen) + " · " + PerkText.rarity(chosen))
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
         tryOffer(player, weapon);
         return true;
@@ -352,7 +358,7 @@ public final class EvolutionManager {
                 case MARKSMAN -> "远距离最多 +" + pct + " 箭矢伤害";
                 case QUICK_DRAW -> "拉弓速度 +" + pct;
                 case PENETRATE -> "命中后削减敌人 "
-                        + String.format(Locale.ROOT, "%.2f", v) + " 秒无敌帧";
+                        + String.format(Locale.ROOT, "%.2f", v) + com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.355.1");
                 case FATE -> "下一次进化多一个选项、数值更好；选完即消耗";
                 case ULT_COST -> "大招耐久消耗 -" + pct;
                 case ULT_CD -> "大招冷却 -" + pct;
@@ -368,12 +374,12 @@ public final class EvolutionManager {
                 case SWORD_WAVE -> "挥砍打出剑气，造成 " + pct + " 攻击力的范围伤害";
                 case EXPLOSIVE_ARROW -> "箭矢落点爆炸，造成 " + pct + " 攻击力的范围伤害";
                 case SOUL_SNATCH -> "命中时清空敌人 AI "
-                        + String.format(Locale.ROOT, "%.1f", v) + " 秒";
+                        + String.format(Locale.ROOT, "%.1f", v) + com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.371.1");
                 case BYPASS_LIMIT -> "被限伤时把 " + pct + " 的伤害转为强制扣血";
                 case KILL_AURA -> "手持时自动攻击附近生物 / 自动发射锁头箭";
                 case LONGINUS -> "伤害的 " + pct + " 会削减目标生命上限，归零即死";
                 case BLOCK -> "格挡：每次受击减伤 "
-                        + String.format(Locale.ROOT, "%.1f", v) + " 点（吃攻击力加成，0.2 秒冷却）";
+                        + String.format(Locale.ROOT, "%.1f", v) + com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.376.1");
                 case ENDER_HUNTER -> "弹射物命中末影人时不再触发末影闪避（只能靠弓近战击杀末影人获得）";
             };
         }

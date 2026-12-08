@@ -92,7 +92,7 @@ public final class LifeEndgame {
                     player.drop(humanity, false);
                 }
                 player.displayClientMessage(Component.literal(
-                                "「人性」—— 你把它握在手里了。")
+                                com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEndgame.95.0"))
                         .withStyle(ChatFormatting.DARK_PURPLE), false);
             }
         }

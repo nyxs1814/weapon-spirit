@@ -8,18 +8,19 @@ import net.minecraft.util.RandomSource;
  * 权重：傲娇 30 / 阳光 30 / 高冷 25 / 病娇 15。
  */
 public enum LifePersona {
-    TAUNT("taunt", "傲娇", ChatFormatting.LIGHT_PURPLE),
-    SUNNY("sunny", "阳光", ChatFormatting.YELLOW),
-    COLD("cold", "高冷", ChatFormatting.AQUA),
-    YANDERE("yandere", "病娇", ChatFormatting.RED);
+    // 存的是文本 id，不是文本本身：枚举在类初始化时就构造，写死文本会把语言冻结在第一次加载的那一刻
+    TAUNT("taunt", "book.taunt.name", ChatFormatting.LIGHT_PURPLE),
+    SUNNY("sunny", "book.sunny.name", ChatFormatting.YELLOW),
+    COLD("cold", "book.cold.name", ChatFormatting.AQUA),
+    YANDERE("yandere", "book.yandere.name", ChatFormatting.RED);
 
     private final String key;
-    private final String zhName;
+    private final String nameId;
     private final ChatFormatting color;
 
-    LifePersona(String key, String zhName, ChatFormatting color) {
+    LifePersona(String key, String nameId, ChatFormatting color) {
         this.key = key;
-        this.zhName = zhName;
+        this.nameId = nameId;
         this.color = color;
     }
 
@@ -27,8 +28,9 @@ public enum LifePersona {
         return key;
     }
 
+    /** 性格名（按当前语言）。名字是“傲娇/阳光/高冷/病娇”。 */
     public String zhName() {
-        return zhName;
+        return WsText.get(nameId);
     }
 
     public ChatFormatting color() {
@@ -46,7 +48,9 @@ public enum LifePersona {
 
     public static LifePersona byKey(String key) {
         for (LifePersona p : values()) {
-            if (p.key.equalsIgnoreCase(key) || p.name().equalsIgnoreCase(key) || p.zhName.equals(key)) {
+            if (p.key.equalsIgnoreCase(key) || p.name().equalsIgnoreCase(key)
+                    || WsText.get(WsText.Lang.ZH, p.nameId).equals(key)
+                    || WsText.get(WsText.Lang.EN, p.nameId).equalsIgnoreCase(key)) {
                 return p;
             }
         }

@@ -234,7 +234,7 @@ public final class LoyaltyHandler {
             LifeEvents.say(owner, stack, LifeHelper.returnCat(cause));
             return;
         }
-        owner.displayClientMessage(Component.literal("「" + stack.getHoverName().getString() + "」自己飞回来了")
+        owner.displayClientMessage(Component.literal("「" + stack.getHoverName().getString() + com.mcstudio.weaponspirit.util.WsText.get("ui.LoyaltyHandler.237.1"))
                 .withStyle(ChatFormatting.DARK_AQUA), true);
     }
 
@@ -307,7 +307,7 @@ public final class LoyaltyHandler {
                     SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 1.0F, 1.2F);
             speakReturn(owner, spoken, LifeHelper.RETURN_STOLEN);
             com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(owner, spoken, com.mcstudio.weaponspirit.util.AdvancementGrants.LOYALTY);
-            holder.sendSystemMessage(Component.literal("手里的武器挣脱着飞走了……")
+            holder.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LoyaltyHandler.310.0"))
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
     }

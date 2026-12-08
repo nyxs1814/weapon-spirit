@@ -66,7 +66,7 @@ public final class LifeClientOverlay {
         pose.popPose();
 
         if (sacrificed) {
-            String text = "「碎了」";
+            String text = com.mcstudio.weaponspirit.util.WsText.get("ui.LifeClientOverlay.69.0");
             int alpha = (int) ((1.0F - 0.6F * progress) * 255.0F);
             graphics.drawString(minecraft.font, text, (width - minecraft.font.width(text)) / 2,
                     height / 2 + 44, (alpha << 24) | 0xFF5555, true);

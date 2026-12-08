@@ -1,0 +1,17 @@
+{
+  "name": "高冷",
+  "icon": "minecraft:blue_ice",
+  "category": "weapon_spirit:personas",
+  "read_by_default": false,
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "text",
+      "text": "「……醒了。不必多礼。」$(br2)「我不擅长治疗，也不刻意追求爆发。我更习惯让敌人寸步难行——减速、挖掘疲劳、冻结，持续时间比另外几位足足长出一半。」"
+    },
+    {
+      "type": "text",
+      "text": "「『霜狱囚笼』、『冰封万里』。领域之内，站着的都会慢下来。」$(br2)「你若濒死，我会先把你带到安全处，再震退周围的敌人。不必道谢。」"
+    }
+  ]
+}

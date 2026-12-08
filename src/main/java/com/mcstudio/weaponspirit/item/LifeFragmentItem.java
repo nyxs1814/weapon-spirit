@@ -80,7 +80,7 @@ public class LifeFragmentItem extends Item {
         }
         level.playSound(null, context.getClickedPos(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 1.0F, 0.8F);
         if (context.getPlayer() instanceof ServerPlayer serverPlayer) {
-            serverPlayer.displayClientMessage(Component.literal("残片在铁砧上复原了——「人性」没有被消耗")
+            serverPlayer.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeFragmentItem.83.0"))
                     .withStyle(ChatFormatting.DARK_PURPLE), true);
         }
         context.getPlayer().swing(InteractionHand.MAIN_HAND, true);

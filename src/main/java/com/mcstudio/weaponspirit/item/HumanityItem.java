@@ -118,7 +118,7 @@ public class HumanityItem extends Item {
                 && pending.target().get() == target;
         if (!confirmed) {
             PENDING.put(player.getUUID(), new Pending(new WeakReference<>(target), now + CONFIRM_TICKS));
-            player.displayClientMessage(Component.literal("你确定要将这份决心与意志赋予眼前的存在吗？")
+            player.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.HumanityItem.121.0"))
                     .withStyle(ChatFormatting.DARK_PURPLE), true);
             return InteractionResult.CONSUME;
         }

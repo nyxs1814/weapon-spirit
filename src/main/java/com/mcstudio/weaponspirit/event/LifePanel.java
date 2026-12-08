@@ -21,10 +21,11 @@ public final class LifePanel {
 
     /** 读取主手武器，把面板数据推给客户端。 */
     public static void send(ServerPlayer player) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         ItemStack weapon = player.getMainHandItem();
         if (!LifeHelper.isLifeWeapon(weapon) || !LifeHelper.isAwakened(weapon)) {
             player.displayClientMessage(net.minecraft.network.chat.Component
-                    .literal("主手需要拿着已觉醒的器灵武器才能打开面板"), true);
+                    .literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanel.27.0")), true);
             return;
         }
         // 同名词条合并成一行：数值累计、层数累计、只有一个开关
@@ -65,7 +66,7 @@ public final class LifePanel {
 
     private static String describe(Perk perk, double value, int stacks) {
         String pct = String.format(Locale.ROOT, "%.1f%%", value * 100.0D);
-        String total = stacks > 1 ? "（累计 " + String.format(Locale.ROOT, "%.1f", value * stacks) + "）" : "";
+        String total = stacks > 1 ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanel.68.0") + String.format(Locale.ROOT, "%.1f", value * stacks) + "）" : "";
         return switch (perk) {
             case PIERCE -> String.format(Locale.ROOT, "%.0f 次穿透", value);
             case SOUL_SNATCH -> String.format(Locale.ROOT, "%.1f 秒", value * stacks);
@@ -78,6 +79,7 @@ public final class LifePanel {
 
     /** 面板里点“开/关”。 */
     public static void toggle(ServerPlayer player, String perkId) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         ItemStack weapon = player.getMainHandItem();
         if (!LifeHelper.isLifeWeapon(weapon) || !LifeHelper.isAwakened(weapon)) {
             return;
@@ -89,13 +91,14 @@ public final class LifePanel {
         boolean nowEnabled = PerkSet.toggle(weapon, perk);
         player.displayClientMessage(net.minecraft.network.chat.Component
                 .literal(EvolutionManager.PerkText.name(new PerkSet.Instance(perk, 0.0D), weapon)
-                        + "：" + (nowEnabled ? "开启" : "关闭"))
+                        + "：" + (nowEnabled ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.264.1") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.167.0")))
                 .withStyle(net.minecraft.ChatFormatting.AQUA), true);
         send(player);
     }
 
     /** 面板里选词条。 */
     public static void pick(ServerPlayer player, int index) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         if (EvolutionManager.pick(player, index)) {
             send(player);
         }
@@ -109,6 +112,7 @@ public final class LifePanel {
     }
 
     public static void toggleFlag(ServerPlayer player, String key) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         String tag = switch (key) {
             case "fx" -> "life_no_screenfx";
             case "bloodfx" -> "life_no_bloodfx";
@@ -122,13 +126,14 @@ public final class LifePanel {
                     case "fx" -> "屏幕特效：";
                     case "bloodfx" -> "血枪粒子：";
                     case "terrain" -> "大招地形破坏：";
-                    default -> "武器聊天：";
-                } + (next ? "关闭" : "开启"))
+                    default -> com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanel.125.0");
+                } + (next ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.167.0") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.264.1")))
                 .withStyle(net.minecraft.ChatFormatting.AQUA), true);
         send(player);
     }
 
     public static void reroll(ServerPlayer player) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(player);
         if (EvolutionManager.reroll(player)) {
             send(player);
         }

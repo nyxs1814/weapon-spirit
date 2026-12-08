@@ -48,7 +48,7 @@ public final class GuideBookEvents {
         persisted.putBoolean(TAG_GIVEN, true);
         root.put(TAG_ROOT, persisted);
         player.displayClientMessage(net.minecraft.network.chat.Component
-                .literal("这本「生命 · 指南」会告诉你武器怎么成长")
+                .literal(com.mcstudio.weaponspirit.util.WsText.get("ui.GuideBookEvents.51.0"))
                 .withStyle(net.minecraft.ChatFormatting.AQUA), false);
     }
 }

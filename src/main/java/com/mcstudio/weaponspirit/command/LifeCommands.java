@@ -81,7 +81,7 @@ public final class LifeCommands {
                         .then(Commands.literal("stop").executes(ctx -> frenzy(ctx.getSource(), false))))
                 .then(Commands.literal("repair").executes(ctx -> repair(ctx.getSource())))
                 .then(Commands.literal("shatter").executes(ctx -> shatter(ctx.getSource())))
-                .then(Commands.literal("essence").executes(ctx -> giveItem(ctx.getSource(), ModItems.SOUL_ESSENCE.get(), "灵魂精粹")))
+                .then(Commands.literal("essence").executes(ctx -> giveItem(ctx.getSource(), ModItems.SOUL_ESSENCE.get(), com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.84.1"))))
                 .then(Commands.literal("loyalty").executes(ctx -> giveLoyaltyBook(ctx.getSource())))
                 .then(Commands.literal("perk")
                         .then(Commands.literal("add")
@@ -135,10 +135,11 @@ public final class LifeCommands {
 
     /** 聊天被刷屏挤掉时，重新把当前选项贴出来（没有待选就按攒着的机会重新开）。 */
     private static int evolutionReopen(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ServerPlayer player = source.getPlayerOrException();
         ItemStack stack = player.getMainHandItem();
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         if (EvolutionManager.hasOffer(player)) {
@@ -146,7 +147,7 @@ public final class LifeCommands {
         } else {
             EvolutionManager.tryOffer(player, stack);
             if (!EvolutionManager.hasOffer(player)) {
-                source.sendFailure(Component.literal("现在没有可用的进化机会（每 1000 杀 / 首杀凋零 / 首杀末影龙各给一次）"));
+                source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.149.0")));
                 return 0;
             }
         }
@@ -154,30 +155,33 @@ public final class LifeCommands {
     }
 
     private static int evolutionPick(CommandSourceStack source, int index) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ServerPlayer player = source.getPlayerOrException();
         EvolutionManager.pick(player, index);
         return 1;
     }
 
     private static int evolutionReroll(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ServerPlayer player = source.getPlayerOrException();
         EvolutionManager.reroll(player);
         return 1;
     }
 
     private static int evolutionInfo(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ServerPlayer player = source.getPlayerOrException();
         ItemStack stack = player.getMainHandItem();
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         var perks = com.mcstudio.weaponspirit.evolution.PerkSet.list(stack);
-        String summary = perks.isEmpty() ? "还没有词条"
+        String summary = perks.isEmpty() ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.176.0")
                 : perks.stream().map(p -> com.mcstudio.weaponspirit.evolution.EvolutionManager.PerkText.name(p)
                         + "(" + com.mcstudio.weaponspirit.evolution.EvolutionManager.PerkText.rarity(p) + ")")
                 .collect(java.util.stream.Collectors.joining("、"));
-        String text = String.format(Locale.ROOT, "词条：%s ｜ 待选机会=%d ｜ 重掷=%d",
+        String text = String.format(Locale.ROOT, com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.180.0"),
                 summary,
                 com.mcstudio.weaponspirit.evolution.PerkSet.getInt(stack, com.mcstudio.weaponspirit.evolution.PerkSet.TAG_TOKENS),
                 com.mcstudio.weaponspirit.evolution.PerkSet.getInt(stack, com.mcstudio.weaponspirit.evolution.PerkSet.TAG_REROLLS));
@@ -189,7 +193,7 @@ public final class LifeCommands {
                     .getKey(entry.getKey())).append('=').append(entry.getValue()).append(' ');
         }
         com.mcstudio.weaponspirit.dev.LifeProbe.log("INFO",
-                "info item=%s 杀敌=%d 等级=%d 已觉醒=%s 可觉醒=%s 附魔=[%s]",
+                com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.192.0"),
                 stack.getItem(), LifeHelper.kills(stack),
                 LifeHelper.level(stack), LifeHelper.isAwakened(stack),
                 LifeHelper.canAwaken(stack), ench.toString().trim());
@@ -197,10 +201,11 @@ public final class LifeCommands {
     }
 
     private static int frenzy(CommandSourceStack source, boolean start) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ServerPlayer player = source.getPlayerOrException();
         ItemStack stack = player.getMainHandItem();
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         if (start) {
@@ -208,31 +213,33 @@ public final class LifeCommands {
         } else {
             FrenzyManager.forceStop(player);
         }
-        source.sendSuccess(() -> Component.literal(start ? "已强制进入狂热" : "已停止狂热"), false);
+        source.sendSuccess(() -> Component.literal(start ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.211.0") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.211.1")), false);
         return 1;
     }
 
     private static int repair(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ItemStack stack = held(source);
         if (!LifeHelper.isLifeWeapon(stack) || !stack.isDamageableItem()) {
-            source.sendFailure(Component.literal("主手不是可修复的器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.218.0")));
             return 0;
         }
         stack.setDamageValue(0);
-        source.sendSuccess(() -> Component.literal("耐久已回满"), false);
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.222.0")), false);
         return 1;
     }
 
     private static int shatter(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ServerPlayer player = source.getPlayerOrException();
         ItemStack stack = player.getMainHandItem();
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         ItemStack fragment = LifeHelper.createFragment(stack);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, fragment);
-        source.sendSuccess(() -> Component.literal("已变成破碎的残片（标签全部保留）"), false);
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.235.0")), false);
         return 1;
     }
 
@@ -240,16 +247,17 @@ public final class LifeCommands {
     private static int perkEdit(CommandSourceStack source, java.util.Collection<ServerPlayer> targets,
                                 String perkId, double value, String mode)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         com.mcstudio.weaponspirit.evolution.Perk perk = com.mcstudio.weaponspirit.evolution.Perk.byId(perkId);
         if (perk == null) {
-            source.sendFailure(Component.literal("没有这个词条：" + perkId));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.245.0") + perkId));
             return 0;
         }
         int affected = 0;
         for (ServerPlayer target : targets) {
             ItemStack weapon = target.getMainHandItem();
             if (!LifeHelper.isLifeWeapon(weapon) || !LifeHelper.isAwakened(weapon)) {
-                source.sendFailure(Component.literal(target.getName().getString() + " 主手不是已觉醒的器灵武器"));
+                source.sendFailure(Component.literal(target.getName().getString() + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.252.0")));
                 continue;
             }
             switch (mode) {
@@ -266,16 +274,17 @@ public final class LifeCommands {
         String label = switch (mode) {
             case "add" -> "增加";
             case "set" -> "设为";
-            default -> "删除";
+            default -> com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.269.0");
         };
-        source.sendSuccess(() -> Component.literal("已对 " + finalAffected + " 把武器" + label
-                + "词条 «" + EvolutionManager.PerkText.name(
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.271.0") + finalAffected + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.271.1") + label
+                + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.272.0") + EvolutionManager.PerkText.name(
                 new com.mcstudio.weaponspirit.evolution.PerkSet.Instance(perk, value)) + "»"
                 + ("remove".equals(mode) ? "" : "，数值 " + value)), true);
         return affected;
     }
 
     private static int perkClear(CommandSourceStack source, java.util.Collection<ServerPlayer> targets) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         int affected = 0;
         for (ServerPlayer target : targets) {
             ItemStack weapon = target.getMainHandItem();
@@ -288,11 +297,12 @@ public final class LifeCommands {
             affected++;
         }
         int finalAffected = affected;
-        source.sendSuccess(() -> Component.literal("已清空 " + finalAffected + " 把武器的全部词条"), true);
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.291.0") + finalAffected + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.291.1")), true);
         return affected;
     }
 
     private static int giveLoyaltyBook(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ServerPlayer player = source.getPlayerOrException();
         // 就是原版「忠诚」附魔书（不再是我们自己的同名附魔）
         ItemStack book = EnchantedBookItem.createForEnchantment(
@@ -300,17 +310,18 @@ public final class LifeCommands {
         if (!player.getInventory().add(book)) {
             player.drop(book, false);
         }
-        source.sendSuccess(() -> Component.literal("已发放原版「忠诚 I」附魔书（在铁砧上与器灵武器合成即可，规则见图鉴）"), false);
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.303.0")), false);
         return 1;
     }
 
     private static int giveItem(CommandSourceStack source, Item item, String name) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ServerPlayer player = source.getPlayerOrException();
         ItemStack stack = new ItemStack(item);
         if (!player.getInventory().add(stack)) {
             player.drop(stack, false);
         }
-        source.sendSuccess(() -> Component.literal("已发放 " + name), false);
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.313.0") + name), false);
         return 1;
     }
 
@@ -320,14 +331,15 @@ public final class LifeCommands {
     }
 
     private static int awaken(CommandSourceStack source, String name) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ItemStack stack = held(source);
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         LifePersona persona = name == null ? null : LifePersona.byKey(name);
         if (name != null && persona == null) {
-            source.sendFailure(Component.literal("性格只能是 taunt / sunny / cold / yandere"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.330.0")));
             return 0;
         }
         LifePersona chosen;
@@ -337,14 +349,15 @@ public final class LifeCommands {
             chosen = persona;
         }
         LifeHelper.awaken(stack, chosen);
-        source.sendSuccess(() -> Component.literal("已觉醒：" + chosen.zhName()), false);
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.340.0") + chosen.zhName()), false);
         return 1;
     }
 
     private static int info(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ItemStack stack = held(source);
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         LifePersona persona = LifeHelper.persona(stack);
@@ -357,86 +370,92 @@ public final class LifeCommands {
         String text = com.mcstudio.weaponspirit.util.LifeInfoText.info(
                 LifeHelper.level(stack),
                 LifeHelper.isAwakened(stack),
-                persona == null ? "未觉醒" : persona.zhName(),
+                persona == null ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.360.0") : persona.zhName(),
                 LifeHelper.kills(stack),
                 LifeHelper.AWAKEN_KILLS,
                 stack.getMaxDamage() - stack.getDamageValue(),
                 stack.getMaxDamage(),
                 points,
                 percent,
-                LifeHelper.owner(stack) == null ? "无" : LifeHelper.ownerName(stack),
+                LifeHelper.owner(stack) == null ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.367.0") : LifeHelper.ownerName(stack),
                 LifeHelper.forceCount(stack),
                 LifeHelper.guardCount(stack),
-                FrenzyManager.isFrenzy(self) ? "中" : "无",
+                FrenzyManager.isFrenzy(self) ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.370.0") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.367.0"),
                 FrenzyManager.pendingOverflow(self));
         source.sendSuccess(() -> Component.literal(text), false);
         return 1;
     }
 
     private static int setKills(CommandSourceStack source, int value) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ItemStack stack = held(source);
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         LifeHelper.setKills(stack, value);
         LifeHelper.setPoints(stack, value);
         LifeHelper.setForceCount(stack, 0);
-        source.sendSuccess(() -> Component.literal("杀敌数设为 " + value), false);
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.385.0") + value), false);
         return 1;
     }
 
     private static int setPoints(CommandSourceStack source, double value) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ItemStack stack = held(source);
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         LifeHelper.setPoints(stack, value);
-        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "有效进度设为 %.1f", value)), false);
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.396.0"), value)), false);
         return 1;
     }
 
     private static int setPersona(CommandSourceStack source, String name) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ItemStack stack = held(source);
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         LifePersona persona = LifePersona.byKey(name);
         if (persona == null) {
-            source.sendFailure(Component.literal("性格只能是 taunt / sunny / cold / yandere"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.330.0")));
             return 0;
         }
         LifeHelper.setPersona(stack, persona);
-        source.sendSuccess(() -> Component.literal("性格设为 " + persona.zhName()), false);
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.412.0") + persona.zhName()), false);
         return 1;
     }
 
     private static int clearOwner(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ItemStack stack = held(source);
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         LifeHelper.clearOwner(stack);
-        source.sendSuccess(() -> Component.literal("已解除主人绑定"), false);
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.423.0")), false);
         return 1;
     }
 
     private static int giveBook(CommandSourceStack source, int level) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ServerPlayer player = source.getPlayerOrException();
         ItemStack book = EnchantedBookItem.createForEnchantment(
                 new EnchantmentInstance(ModEnchantments.LIFE.get(), level));
         if (!player.getInventory().add(book)) {
             player.drop(book, false);
         }
-        source.sendSuccess(() -> Component.literal("已发放「生命 " + level + "」附魔书"), false);
+        source.sendSuccess(() -> Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.434.0") + level + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.434.1")), false);
         return 1;
     }
 
     /** 复跑一次宝箱战利品函数，确认产出的书真的带 StoredEnchantments（而不是空书）。 */
     private static int lootTest(CommandSourceStack source) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ItemStack book = new ItemStack(Items.BOOK);
         LootItemFunction function = new EnchantRandomlyFunction.Builder()
                 .withEnchantment(ModEnchantments.LIFE.get())
@@ -444,16 +463,17 @@ public final class LifeCommands {
         LootParams params = new LootParams.Builder(source.getLevel()).create(LootContextParamSets.EMPTY);
         LootContext context = new LootContext.Builder(params).create(null);
         ItemStack result = function.apply(book, context);
-        String text = String.format(Locale.ROOT, "战利品函数产出: %s / 书内附魔数=%d / NBT=%s",
+        String text = String.format(Locale.ROOT, com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.447.0"),
                 result.getDisplayName().getString(),
                 EnchantedBookItem.getEnchantments(result).size(),
-                result.getTag() == null ? "无" : result.getTag().toString());
+                result.getTag() == null ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.367.0") : result.getTag().toString());
         source.sendSuccess(() -> Component.literal(text), false);
         return 1;
     }
 
     /** 反复跑附魔台的候选生成，证明「生命」永远不出现在附魔台里（M4）。 */
     private static int tableTest(CommandSourceStack source) {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         int rolls = 200;
         int hits = 0;
         int offers = 0;
@@ -467,23 +487,24 @@ public final class LifeCommands {
                 }
             }
         }
-        String text = String.format(Locale.ROOT, "附魔台 30 级 x %d 次：候选附魔 %d 条，其中生命 %d 条", rolls, offers, hits);
+        String text = String.format(Locale.ROOT, com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.470.0"), rolls, offers, hits);
         source.sendSuccess(() -> Component.literal(text), false);
         return 1;
     }
 
     private static int forceLine(CommandSourceStack source, String cat) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        com.mcstudio.weaponspirit.util.WsText.setContext(source);
         ServerPlayer player = source.getPlayerOrException();
         ItemStack stack = player.getMainHandItem();
         if (!LifeHelper.isLifeWeapon(stack)) {
-            source.sendFailure(Component.literal("主手不是器灵武器"));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
         LifeDialogues.Cat category;
         try {
             category = LifeDialogues.Cat.valueOf(cat.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            source.sendFailure(Component.literal("未知场景: " + cat));
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.486.0") + cat));
             return 0;
         }
         LifeEvents.say(player, stack, category);

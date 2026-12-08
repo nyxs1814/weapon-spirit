@@ -208,7 +208,7 @@ public final class PerkEffects {
                     SoundEvents.WITHER_HURT, SoundSource.PLAYERS, 0.7F, 1.3F);
         }
         player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                        "血枪贯穿了免疫：目标生命上限 → " + String.format(java.util.Locale.ROOT, "%.1f",
+                        com.mcstudio.weaponspirit.util.WsText.get("ui.PerkEffects.211.0") + String.format(java.util.Locale.ROOT, "%.1f",
                                 Math.max(0.0D, attribute.getBaseValue())))
                 .withStyle(net.minecraft.ChatFormatting.DARK_RED), true);
     }
@@ -842,7 +842,7 @@ public final class PerkEffects {
     /** 神之名：中英文都算。 */
     private static final java.util.Set<String> GOD_NAMES = java.util.Set.of(
             "jesus", "jehovah", "joshua", "yahweh",
-            "耶稣", "耶和华", "约书亚", "约束亚");
+            com.mcstudio.weaponspirit.util.WsText.get("ui.PerkEffects.845.0"), com.mcstudio.weaponspirit.util.WsText.get("ui.PerkEffects.845.1"), com.mcstudio.weaponspirit.util.WsText.get("ui.PerkEffects.845.2"), com.mcstudio.weaponspirit.util.WsText.get("ui.PerkEffects.845.3"));
 
     /** 名字里是否带“神之名”（中英文都算）。供弑神者 / 耶稣与犹大两个成就共用。 */
     public static boolean bearsGodName(LivingEntity victim) {
@@ -886,7 +886,7 @@ public final class PerkEffects {
         }
         com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, "godslayer");
         player.displayClientMessage(net.minecraft.network.chat.Component
-                .literal("枪尖每一寸都是血——「染血的朗基努斯之枪」")
+                .literal(com.mcstudio.weaponspirit.util.WsText.get("ui.PerkEffects.889.0"))
                 .withStyle(net.minecraft.ChatFormatting.DARK_RED), false);
         if (player.level() instanceof ServerLevel level) {
             level.sendParticles(bloodDust(), player.getX(), player.getY() + 1.0D, player.getZ(),

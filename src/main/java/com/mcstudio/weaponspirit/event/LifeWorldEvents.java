@@ -117,9 +117,9 @@ public final class LifeWorldEvents {
         int level = LifeHelper.level(stack);
         int stage = com.mcstudio.weaponspirit.util.LifeStage.of(kills, level);
         int nextKills = com.mcstudio.weaponspirit.util.LifeStage.nextAnchor(kills, level);
-        event.getToolTip().add(Component.literal("阶段 " + stage + " · "
+        event.getToolTip().add(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeWorldEvents.120.0") + stage + " · "
                         + com.mcstudio.weaponspirit.util.LifeStage.label(persona, stage)
-                        + (nextKills > 0 ? "（下一阶段 " + nextKills + " 杀）" : "（已到顶阶）"))
+                        + (nextKills > 0 ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeWorldEvents.122.0") + nextKills + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeWorldEvents.122.1") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifeWorldEvents.122.2")))
                 .withStyle(ChatFormatting.DARK_GRAY));
 
         if (nextKills > 0) {
@@ -142,9 +142,9 @@ public final class LifeWorldEvents {
             // 按玩家**当前绑定**的大招键显示，不再写死 Shift+右键（用户报的文案不同步）
             String key = net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()
                     ? com.mcstudio.weaponspirit.client.LifeClientKeys.ultimateKeyName() : "R";
-            event.getToolTip().add(Component.literal("大招「"
+            event.getToolTip().add(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeWorldEvents.145.0")
                             + com.mcstudio.weaponspirit.evolution.UltimateManager.name(persona, bow)
-                            + "」：按 " + key + "（可在按键绑定里改）")
+                            + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeWorldEvents.147.0") + key + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeWorldEvents.147.1"))
                     .withStyle(ChatFormatting.LIGHT_PURPLE));
         }
         if (LifeHelper.owner(stack) != null) {

@@ -83,7 +83,7 @@ public class LifePanelScreen extends Screen {
                            int personaOrdinal, boolean terrainOn,
                            float chatMult, boolean screenFxOn, boolean bloodFxOn,
                            List<PerkRow> perks, List<OfferRow> offers) {
-        super(Component.literal("器灵 · 词条面板"));
+        super(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.86.0")));
         this.kills = kills;
         this.stage = stage;
         this.stageName = stageName;
@@ -134,7 +134,7 @@ public class LifePanelScreen extends Screen {
             }
             final String id = row.id();
             addRenderableWidget(Button.builder(
-                            Component.literal(row.enabled() ? "开" : "关"),
+                            Component.literal(row.enabled() ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.137.0") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.137.1")),
                             b -> LifeNetwork.sendPerkToggle(id))
                     .bounds(left + panelWidth - buttonWidth - 6, y - 1, buttonWidth, buttonHeight).build());
         }
@@ -154,17 +154,17 @@ public class LifePanelScreen extends Screen {
         // 第 3 行 关闭（右对齐）。之前「重掷」和「关闭」挤在同一格，缩放 < 1 时会叠在一起。
         this.chatSlider = new ChatSlider(left + 6, flagY, 116, 16, chatMult / 2.0D);
         addRenderableWidget(this.chatSlider);
-        addRenderableWidget(Button.builder(Component.literal("屏幕特效：" + (screenFxOn ? "开" : "关")),
+        addRenderableWidget(Button.builder(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.157.0") + (screenFxOn ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.137.0") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.137.1"))),
                 b -> LifeNetwork.sendPanelFlag("fx")).bounds(left + 128, flagY, 96, 16).build());
-        addRenderableWidget(Button.builder(Component.literal("血枪粒子：" + (bloodFxOn ? "开" : "关")),
+        addRenderableWidget(Button.builder(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.159.0") + (bloodFxOn ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.137.0") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.137.1"))),
                 b -> LifeNetwork.sendPanelFlag("bloodfx")).bounds(left + 6, flagY + 20, 110, 16).build());
         addRenderableWidget(Button.builder(
-                        Component.literal("地形破坏：" + (terrainOn ? "开" : "关")),
+                        Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.162.0") + (terrainOn ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.137.0") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.137.1"))),
                         b -> LifeNetwork.sendPanelFlag("terrain"))
                 .bounds(left + 122, flagY + 20, 96, 16).build());
-        addRenderableWidget(Button.builder(Component.literal("重掷"),
+        addRenderableWidget(Button.builder(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.165.0")),
                 b -> LifeNetwork.sendEvoReroll()).bounds(left + 222, flagY + 20, 44, 16).build());
-        addRenderableWidget(Button.builder(Component.literal("关闭"), b -> this.onClose())
+        addRenderableWidget(Button.builder(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.167.0")), b -> this.onClose())
                 .bounds(left + panelWidth - 50, flagY + 40, 44, 16).build());
     }
 
@@ -204,7 +204,7 @@ public class LifePanelScreen extends Screen {
         @Override
         protected void updateMessage() {
             setMessage(net.minecraft.network.chat.Component.literal(
-                    String.format(java.util.Locale.ROOT, "发言频率 ×%.1f", multiplier())));
+                    String.format(java.util.Locale.ROOT, com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.207.0"), multiplier())));
         }
 
         @Override
@@ -322,17 +322,17 @@ public class LifePanelScreen extends Screen {
         graphics.fill(left - 6, top - 6, left - 4, panelBottom - 2, glow);
         graphics.fill(left + panelWidth + 4, top - 6, left + panelWidth + 6, panelBottom - 2, glow);
 
-        graphics.drawString(this.font, "器灵 · 词条面板", left, top - 2, accent);
+        graphics.drawString(this.font, com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.86.0"), left, top - 2, accent);
         graphics.drawString(this.font,
-                "击杀 " + kills + " · 阶段 " + stage + "「" + stageName + "」 · 等级 " + level,
+                com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.327.0") + kills + com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.327.1") + stage + "「" + stageName + com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.327.3") + level,
                 left, top + 12, text);
         graphics.drawString(this.font, String.format(java.util.Locale.ROOT,
-                "成长点数 %.0f · 待选机会 %d · 缩放 %.2f×", points, tokens, scale), left, top + 24, 0xFFBBBBBB);
+                com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.330.0"), points, tokens, scale), left, top + 24, 0xFFBBBBBB);
         graphics.fill(left, top + 36, left + panelWidth, top + 37, glow);
 
         graphics.enableScissor(left, listTop, left + panelWidth, listBottom);
         if (perks.isEmpty()) {
-            graphics.drawString(this.font, "还没有词条（1000 杀起，每 1000 杀和每个阶段给一次选择）",
+            graphics.drawString(this.font, com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.335.0"),
                     left, listTop, 0xFF888888);
         }
         for (int i = 0; i < perks.size(); i++) {
@@ -367,12 +367,12 @@ public class LifePanelScreen extends Screen {
         double t = (1.3D - scale) / (1.3D - 0.7D);
         int knobY = sliderTop() + (int) (t * (sliderBottom() - sliderTop()));
         graphics.fill(sx - 2, knobY - 3, sx + 6, knobY + 3, accent);
-        graphics.drawString(this.font, "缩放", sx - 6, sliderTop() - 12, text);
+        graphics.drawString(this.font, com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.370.0"), sx - 6, sliderTop() - 12, text);
 
         if (offers.isEmpty()) {
-            graphics.drawString(this.font, "没有待选的进化机会", left, flagTop() - 10, 0xFF888888);
+            graphics.drawString(this.font, com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.373.0"), left, flagTop() - 10, 0xFF888888);
         } else {
-            graphics.drawString(this.font, "进化选择", left, flagTop() - 10, accent);
+            graphics.drawString(this.font, com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.375.0"), left, flagTop() - 10, accent);
         }
         super.render(graphics, mouseX, mouseY, partialTick);
     }

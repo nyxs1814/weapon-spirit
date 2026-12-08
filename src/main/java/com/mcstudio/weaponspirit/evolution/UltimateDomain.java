@@ -254,7 +254,7 @@ public final class UltimateDomain {
             }
         } else {
             player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                            "地形破坏已在配置里关闭（enableBreakBlocks = false）")
+                            com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateDomain.257.0"))
                     .withStyle(net.minecraft.ChatFormatting.GRAY), true);
         }
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
@@ -720,7 +720,7 @@ public final class UltimateDomain {
         if (!com.mcstudio.weaponspirit.config.LifeConfig.ultimateBreaksBlocks()) {
             // 用户“测不出地形破坏”的头号原因：配置里关掉了。给一句话，别让人对着地面猜。
             player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                            "地形破坏已在配置里关闭（enableBreakBlocks = false）")
+                            com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateDomain.257.0"))
                     .withStyle(net.minecraft.ChatFormatting.GRAY), true);
         }
 

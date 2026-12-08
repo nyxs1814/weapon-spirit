@@ -103,14 +103,14 @@ public final class UltimateManager {
         boolean bow = weapon.getItem() instanceof BowItem;
         if (!com.mcstudio.weaponspirit.config.LifeConfig.ultimateEnabled()
                 || !com.mcstudio.weaponspirit.config.LifeConfig.ultimateEnabledFor(personaKey(persona))) {
-            player.displayClientMessage(Component.literal("这把武器的大招已在配置里关闭")
+            player.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.106.0"))
                     .withStyle(ChatFormatting.DARK_GRAY), true);
             return true;
         }
         if (!ready(player, weapon)) {
             com.mcstudio.weaponspirit.dev.LifeProbe.log("ULT", "cast 被拒绝：冷却中，还需 %d 秒", remainingSeconds(player, weapon));
             player.displayClientMessage(Component.literal(
-                            "「" + name(persona, bow) + "」还需 " + remainingSeconds(player, weapon) + " 秒")
+                            "「" + name(persona, bow) + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.113.1") + remainingSeconds(player, weapon) + com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.371.1"))
                     .withStyle(ChatFormatting.DARK_GRAY), true);
             return true;
         }
@@ -153,7 +153,7 @@ public final class UltimateManager {
         performCast(player, held);
         // 蓄力结束后若武器在蓄力期间被替换，performCast 内部会自己校验
         if (!weaponId.equals(LifeHelper.weaponIdOrNull(held))) {
-            player.displayClientMessage(Component.literal("大招蓄力被打断").withStyle(ChatFormatting.GRAY), true);
+            player.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.156.0")).withStyle(ChatFormatting.GRAY), true);
         }
     }
 
@@ -173,13 +173,13 @@ public final class UltimateManager {
         boolean bow = weapon.getItem() instanceof BowItem;
         if (!com.mcstudio.weaponspirit.config.LifeConfig.ultimateEnabled()
                 || !com.mcstudio.weaponspirit.config.LifeConfig.ultimateEnabledFor(personaKey(persona))) {
-            player.displayClientMessage(Component.literal("这把武器的大招已在配置里关闭")
+            player.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.106.0"))
                     .withStyle(ChatFormatting.DARK_GRAY), true);
             return true;
         }
         if (!ready(player, weapon)) {
             player.displayClientMessage(Component.literal(
-                            "「" + name(persona, bow) + "」还需 " + remainingSeconds(player, weapon) + " 秒")
+                            "「" + name(persona, bow) + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.113.1") + remainingSeconds(player, weapon) + com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.371.1"))
                     .withStyle(ChatFormatting.DARK_GRAY), true);
             return true;
         }
@@ -202,7 +202,7 @@ public final class UltimateManager {
 
         // 耐久消耗：初始一半，词条可以降低；允许耗碎时走残片流程
         com.mcstudio.weaponspirit.dev.LifeProbe.log("ULT",
-                "cast 开始 item=%s class=%s 可破坏=%s 上限=%d 损耗=%d costFactor=%.3f allowBreak=%s ULT_COST=%.3f",
+                com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.205.0"),
                 weapon.getItem(), weapon.getItem().getClass().getName(), weapon.isDamageableItem(),
                 weapon.getMaxDamage(), weapon.getDamageValue(), costFactor,
                 com.mcstudio.weaponspirit.config.LifeConfig.ultimateDurabilityBreak(),
@@ -229,7 +229,7 @@ public final class UltimateManager {
                 UltimateNumbers.fieldSeconds(stage, persona, bow),
                 UltimateDomain.radius(stage));
         player.displayClientMessage(Component.literal("「" + name(persona, bow) + "」· " + shape(stage, persona, bow)
-                        + " · 耐久 -" + durability + " · 冷却 " + cooldown + " 秒")
+                        + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.232.0") + durability + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.232.1") + cooldown + com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.371.1"))
                 .withStyle(ChatFormatting.GOLD), true);
         return true;
     }
@@ -241,21 +241,21 @@ public final class UltimateManager {
             if (persona == LifePersona.SUNNY) {
                 if (!bow) {
                     // 第 40 期：近战只有一根跟着自己走的巨型光柱 + 脚底魔法阵
-                    return "跟随光柱 ×1 · " + seconds + " 秒 · 半径 "
+                    return com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.244.0") + seconds + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.244.1")
                             + String.format(Locale.ROOT, "%.1f", UltimateNumbers.pillarRadius(stage) * 1.45D);
                 }
-                return UltimateNumbers.pillarCount(bow) + " 道光柱 · " + seconds + " 秒 · 每道半径 "
+                return UltimateNumbers.pillarCount(bow) + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.247.0") + seconds + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.247.1")
                         + String.format(Locale.ROOT, "%.1f", UltimateNumbers.pillarRadius(stage));
             }
             if (!bow) {
                 // 第 40 期：高冷近战没有浮游炮，是跟随型霜狱领域
-                return "霜狱领域 · " + seconds + " 秒 · 半径 "
-                        + (int) Math.round(UltimateNumbers.funnelRange(false) * 1.6D) + " 格" + "（抹除 AI）";
+                return com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.252.0") + seconds + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.244.1")
+                        + (int) Math.round(UltimateNumbers.funnelRange(false) * 1.6D) + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.253.0") + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.253.1");
             }
-            return UltimateNumbers.funnelCount(stage) + " 门浮游炮 · " + seconds + " 秒 · 射程 "
-                    + (int) UltimateNumbers.funnelRange(bow) + " 格";
+            return UltimateNumbers.funnelCount(stage) + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.255.0") + seconds + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.255.1")
+                    + (int) UltimateNumbers.funnelRange(bow) + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.253.0");
         }
-        return "单次爆发 · 伤害 ×" + String.format(Locale.ROOT, "%.1f",
+        return com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.258.0") + String.format(Locale.ROOT, "%.1f",
                 UltimateNumbers.burstTotal(1.0D, stage, persona));
     }
 
@@ -425,7 +425,7 @@ public final class UltimateManager {
 
     public static String cooldownText(ServerPlayer player, ItemStack weapon) {
         long seconds = remainingSeconds(player, weapon);
-        return seconds > 0 ? String.format(Locale.ROOT, "%d 秒", seconds) : "就绪";
+        return seconds > 0 ? String.format(Locale.ROOT, com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.428.0"), seconds) : com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.428.1");
     }
 
     private UltimateManager() {
@@ -437,7 +437,7 @@ public final class UltimateManager {
         boolean bow = weapon.getItem() instanceof BowItem;
         String key = net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()
                 ? com.mcstudio.weaponspirit.client.LifeClientKeys.ultimateKeyName() : "R";
-        return Component.literal("大招「" + name(persona, bow) + "」按 " + key + " · " + cooldownText(player, weapon))
+        return Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeWorldEvents.145.0") + name(persona, bow) + com.mcstudio.weaponspirit.util.WsText.get("ui.UltimateManager.440.1") + key + " · " + cooldownText(player, weapon))
                 .withStyle(ChatFormatting.LIGHT_PURPLE);
     }
 

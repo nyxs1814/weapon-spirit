@@ -40,10 +40,10 @@ public final class LifeInfoText {
                               String owner, int forceKills, int guardCount, String frenzy,
                               double overflowPending) {
         return String.format(Locale.ROOT,
-                "等级=%d 觉醒=%s 性格=%s 杀敌=%d（觉醒需 %d） 耐久=%d/%d "
-                        + "有效进度=%.1f 加成=%.1f%% 主人=%s 强用=%d 挡刀=%d 狂热=%s 溢出=%.1f",
+                com.mcstudio.weaponspirit.util.WsText.get("ui.LifeInfoText.43.0")
+                        + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeInfoText.44.0"),
                 level,
-                awakened ? "是" : "否",
+                awakened ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeInfoText.46.0") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifeInfoText.46.1"),
                 persona,
                 kills,
                 awakenKills,
