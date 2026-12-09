@@ -910,6 +910,8 @@ public final class LifeEvents {
     private static void applyMeleeScaling(LivingHurtEvent event, ServerPlayer player, ItemStack weapon,
                                           boolean sweepAllowed) {
         double mult = meleeMultiplier(player, weapon, event.getEntity());
+        // 怠惰：蓄势加成已经吃到这一刀里了，立刻清零（下一次要重新握满）
+        com.mcstudio.weaponspirit.evolution.SevenSins.onSwing(player);
 
         float base = (float) (event.getAmount() * mult);
         double voidPct = PerkSet.multiplicative(weapon, Perk.VOID_EDGE);

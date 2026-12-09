@@ -215,25 +215,30 @@ public final class SevenSins {
             state.sinLustNextDrain = now + LUST_DRAIN_TICKS;
         }
 
-        // ---- 怠惰：蓄势计时 + 30/60 秒提示
+        // ---- 怠惰：蓄势计时（30 秒半档 / 60 秒满档，各打出一道剑气 + 提示）
         if (PerkSet.hasSin(held, Perk.SIN_SLOTH) && inHand) {
             if (state.sinSlothSince <= 0L) {
                 state.sinSlothSince = now;
             }
-            long held999 = now - state.sinSlothSince;
-            int stage = held999 >= 600 ? 2 : (held999 >= 300 ? 1 : 0);
+            long heldTicks = now - state.sinSlothSince;
+            int stage = heldTicks >= SLOTH_FULL_CHARGE_TICKS ? 2 : (heldTicks >= 600L ? 1 : 0);
             if (stage > state.sinSlothStage) {
                 state.sinSlothStage = stage;
-                if (stage == 1) {
-                    player.displayClientMessage(net.minecraft.network.chat.Component
-                            .literal(WsText.get(WsText.of(player), "ui.SevenSins.slothHalf"))
-                            .withStyle(net.minecraft.ChatFormatting.RED), true);
-                } else {
-                    player.displayClientMessage(net.minecraft.network.chat.Component
-                            .literal(WsText.get(WsText.of(player), "ui.SevenSins.slothFull"))
-                            .withStyle(net.minecraft.ChatFormatting.DARK_RED), true);
-                }
+                double scale = stage == 2 ? 10.0D : 5.0D;
+                PerkEffects.sinSwordWave(player, scale);
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .literal(WsText.get(WsText.of(player),
+                                stage == 2 ? "ui.SevenSins.slothFull" : "ui.SevenSins.slothHalf"))
+                        .withStyle(stage == 2 ? net.minecraft.ChatFormatting.DARK_RED
+                                : net.minecraft.ChatFormatting.RED), true);
                 spawnSlothFx(player, stage == 2);
+            }
+            // 30 秒之后才显示蓄力条（动作栏），每 10 tick 刷一次
+            if (heldTicks >= 600L && now % 10L == 0L) {
+                int percent = (int) Math.min(100L, heldTicks * 100L / SLOTH_FULL_CHARGE_TICKS);
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .literal(slothBar(player, percent))
+                        .withStyle(net.minecraft.ChatFormatting.RED), true);
             }
         } else {
             state.sinSlothSince = 0L;
@@ -254,6 +259,28 @@ public final class SevenSins {
         // ---- 傲慢：免疫一切 buff（持续清除已有）
         if (PerkSet.hasSin(held, Perk.SIN_PRIDE)) {
             purgeBuffs(player);
+        }
+    }
+
+    /** 蓄力条文本：30 秒后开始显示，满格 100%。 */
+    private static String slothBar(ServerPlayer player, int percent) {
+        int filled = Math.max(0, Math.min(20, percent / 5));
+        StringBuilder bar = new StringBuilder();
+        for (int i = 0; i < 20; i++) {
+            bar.append(i < filled ? '█' : '░');
+        }
+        return WsText.get(WsText.of(player), "ui.SevenSins.slothBar",
+                bar.toString(), String.valueOf(percent));
+    }
+
+    /**
+     * 平 a（命中或挥空）都会**打断并重置**蓄势，所以满档加成只对“蓄满后的下一刀”生效。
+     */
+    public static void onSwing(ServerPlayer player) {
+        LifeRuntime.State state = LifeRuntime.of(player);
+        if (state.sinSlothSince > 0L) {
+            state.sinSlothSince = 0L;
+            state.sinSlothStage = 0;
         }
     }
 
@@ -358,8 +385,14 @@ public final class SevenSins {
     // ---------------------------------------------------------------- 真伤
 
     /**
-     * 打出一记**真实伤害**：走模组自己的 VOID 伤害类型（带 bypasses_armor 标签），
-     * 不吃护甲、不吃减伤。
+     * 打出一记**真实伤害**。
+     *
+     * <p>走**原版虚空伤害**（{@code minecraft:out_of_world}）并把来源指给玩家：
+     * 这个伤害类型的标签是 bypasses_armor / bypasses_effects / bypasses_enchantments /
+     * bypasses_invulnerability / bypasses_resistance，所以护甲、抗性提升、附魔减伤、
+     * 无敌帧全部绕过 —— 下界合金甲也减不掉。</p>
+     *
+     * <p>之前用的是模组自己的 VOID 伤害类型，实测仍会被护甲吃，已废弃。</p>
      */
     public static void trueDamage(ServerPlayer source, LivingEntity target, float amount) {
         if (amount <= 0.0F || target == null || !target.isAlive() || target.level().isClientSide) {
@@ -370,8 +403,10 @@ public final class SevenSins {
         try {
             var registry = target.level().registryAccess()
                     .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
-            var holder = registry.getHolderOrThrow(LifeDamageTypes.VOID);
-            target.hurt(new net.minecraft.world.damagesource.DamageSource(holder, source), amount);
+            var holder = registry.getHolderOrThrow(
+                    net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD);
+            // 第二个参数是“直接造成者”，第三个是“真正的来源”：都指给玩家，击杀归属才正确
+            target.hurt(new net.minecraft.world.damagesource.DamageSource(holder, source, source), amount);
         } finally {
             IN_SIN.set(outer);
         }

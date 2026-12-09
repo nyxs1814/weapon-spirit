@@ -292,7 +292,9 @@ public final class LifeClientSwordWave {
          * 弧面靠顶点生成，不依赖任何新贴图（贴图只用工程里既有的柔光图做边缘衰减），
          * 所以不会再出现“紫黑块”。
          */
-        float radius = (1.05F + 0.55F * t) * scale;
+        // 尺寸跟着长度走：词条剑气射程翻倍（4.5→9），怠惰半档 5 倍、满档 10 倍
+        float sizeFactor = (float) Math.max(0.6D, Math.min(30.0D, wave.length() / 4.5D));
+        float radius = (1.05F + 0.55F * t) * scale * sizeFactor;
         float halfWidth = radius * 0.16F;              // 弧带半厚（平面内）
         float arcSpan = (float) Math.toRadians(62.0D); // 弧张角一半
         float alpha = smoothstep(Math.min(1.0F, t / 0.12F)) * (float) Math.pow(1.0F - t, 1.5D);

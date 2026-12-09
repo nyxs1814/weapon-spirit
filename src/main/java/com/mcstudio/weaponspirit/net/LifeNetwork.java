@@ -102,6 +102,8 @@ public final class LifeNetwork {
                     var player = context.get().getSender();
                     if (player != null) {
                         // 空挥：客户端打不到实体时才会发这个包（“剑气”词条靠它触发）
+                        // 怠惰：挥空同样算一次出手，蓄势清零
+                        com.mcstudio.weaponspirit.evolution.SevenSins.onSwing(player);
                         com.mcstudio.weaponspirit.evolution.PerkEffects.airSwordWave(player);
                         context.get().setPacketHandled(true);
                     }

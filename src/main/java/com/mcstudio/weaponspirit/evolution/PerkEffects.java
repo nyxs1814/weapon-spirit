@@ -657,23 +657,34 @@ public final class PerkEffects {
 
         float damage = (float) (player.getAttributeValue(
                 net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * pct);
-        Vec3 look = player.getLookAngle().normalize();
+        sweepCone(player, damage, AIR_WAVE_LENGTH, AIR_WAVE_HALF_WIDTH);
+    }
 
+    /**
+     * 扇形剑气伤害（空挥词条与怠惰蓄力共用）。
+     *
+     * @param length    长度（格）
+     * @param halfWidth 半宽（格）
+     */
+    private static void sweepCone(ServerPlayer player, float damage, double length, double halfWidth) {
+        if (!(player.level() instanceof ServerLevel level) || damage <= 0.0F) {
+            return;
+        }
+        Vec3 look = player.getLookAngle().normalize();
         boolean outer = IN_HANDLER.get();
         IN_HANDLER.set(Boolean.TRUE);
         try {
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
-                    player.getBoundingBox().inflate(AIR_WAVE_LENGTH + 1.0D),
+                    player.getBoundingBox().inflate(length + 1.0D),
                     e -> e.isAlive() && !e.isSpectator() && !isFriendly(player, e))) {
                 Vec3 to = victim.position().add(0.0D, victim.getBbHeight() * 0.5D, 0.0D)
                         .subtract(player.getEyePosition());
                 double forward = to.dot(look);
-                if (forward < 0.0D || forward > AIR_WAVE_LENGTH) {
+                if (forward < 0.0D || forward > length) {
                     continue;
                 }
-                // 到「剑气中线」的横向距离
                 Vec3 lateral = to.subtract(look.scale(forward));
-                if (lateral.length() > AIR_WAVE_HALF_WIDTH + victim.getBbWidth() * 0.5D) {
+                if (lateral.length() > halfWidth + victim.getBbWidth() * 0.5D) {
                     continue;
                 }
                 LifeEvents.applySecondaryDamage(player, victim, damage);
@@ -683,10 +694,32 @@ public final class PerkEffects {
         }
     }
 
-    /** 空挥剑气的长度（格）。 */
-    public static final double AIR_WAVE_LENGTH = 4.5D;
-    /** 空挥剑气的半宽（格）。 */
-    public static final double AIR_WAVE_HALF_WIDTH = 1.1D;
+    /**
+     * 怠惰蓄势的剑气：**不要求**武器带「剑气」词条，伤害按攻击力 × 倍率结算，
+     * 长度与半宽一起按 {@code scale} 放大（半蓄力 5 倍、满蓄力 10 倍）。
+     *
+     * @param scale 大小与射程倍率
+     */
+    public static void sinSwordWave(ServerPlayer player, double scale) {
+        if (!(player.level() instanceof ServerLevel level) || scale <= 0.0D) {
+            return;
+        }
+        ItemStack weapon = player.getMainHandItem();
+        double pct = PerkSet.total(weapon, Perk.SWORD_WAVE);
+        if (pct <= 0.0D) {
+            pct = 0.6D;      // 没有剑气词条也照样打出，取词条区间上限作为默认倍率
+        }
+        long now = level.getGameTime();
+        broadcastSlash(player, LifeHelper.personaOrCold(weapon), now, (float) (AIR_WAVE_LENGTH * scale));
+        float damage = (float) (player.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * pct * scale * 0.35D);
+        sweepCone(player, damage, AIR_WAVE_LENGTH * scale, AIR_WAVE_HALF_WIDTH * scale);
+    }
+
+    /** 空挥剑气的长度（格）。翻倍增强：4.5 → 9.0。 */
+    public static final double AIR_WAVE_LENGTH = 9.0D;
+    /** 空挥剑气的半宽（格）。跟着长度一起放大，否则会变成一根针。 */
+    public static final double AIR_WAVE_HALF_WIDTH = 2.2D;
     /** 空挥剑气的内置冷却（tick）。 */
     public static final long AIR_WAVE_COOLDOWN = 8L;
 

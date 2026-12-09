@@ -1662,6 +1662,7 @@ final class WsTextData {
             {"ui.SevenSins.gluttonyDevour", "（暴食）自己动手了：背包里少了一份食物。", "(Gluttony) Helped itself - one food item is gone from your pack."},
             {"ui.SevenSins.gluttonyBite", "（暴食）背包里没有食物，它咬了你一口。", "(Gluttony) No food in your pack, so it bit you."},
             {"ui.SevenSins.gluttonyFed", "（暴食）吃下了，基础攻击力加成现在是 +%s。", "(Gluttony) Devoured. Base attack bonus is now +%s."},
+            {"ui.SevenSins.slothBar", "蓄势 %s %s%%", "Charge %s %s%%"},
     };
 
     private static final Map<String, String[]> BY_ID = new HashMap<>(4096);

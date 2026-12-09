@@ -2937,4 +2937,51 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
+
+    /**
+     * 真实伤害必须**无视护甲**：给目标堆满护甲点，掉的血也要等于伤害本身。
+     *
+     * <p>走的是原版 out_of_world 伤害类型（bypasses_armor / bypasses_resistance /
+     * bypasses_effects / bypasses_invulnerability）。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void trueDamageIgnoresArmor(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-true");
+        var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
+        zombie.setNoAi(true);
+        // 堆护甲：普通伤害会被吃掉大半，真实伤害不该受影响
+        var armor = zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR);
+        check(armor != null, "[TRUE] 僵尸应该有护甲属性");
+        armor.setBaseValue(30.0D);
+
+        float before = zombie.getHealth();
+        com.mcstudio.weaponspirit.evolution.SevenSins.trueDamage(player, zombie, 10.0F);
+        float lost = before - zombie.getHealth();
+        check(Math.abs(lost - 10.0F) < 0.6F,
+                "[TRUE] 真实伤害应扣满 10 点（30 护甲也减不掉），实际扣了 " + lost
+                        + "，剩余 " + zombie.getHealth());
+        helper.succeed();
+    }
+
+    /** 怠惰：一出刀（命中或挥空）就要清空蓄势，不能越打越强。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void slothChargeResetsOnSwing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-sloth");
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+
+        state.sinSlothSince = level.getGameTime() - 900L;   // 已经蓄了 45 秒
+        state.sinSlothStage = 1;
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.slothBonus(900L) > 3.0D,
+                "[SLOTH] 45 秒应已有可观加成");
+
+        com.mcstudio.weaponspirit.evolution.SevenSins.onSwing(player);
+        check(state.sinSlothSince == 0L, "[SLOTH] 出手后蓄势必须清零，实际 " + state.sinSlothSince);
+        check(state.sinSlothStage == 0, "[SLOTH] 出手后蓄势档位要重置");
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.slothBonus(0L) == 0.0D,
+                "[SLOTH] 清零后这一刀不该再有蓄势加成");
+        helper.succeed();
+    }
+
 }
