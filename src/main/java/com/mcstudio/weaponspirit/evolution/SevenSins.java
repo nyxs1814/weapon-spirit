@@ -61,16 +61,17 @@ public final class SevenSins {
 
     // ---------------------------------------------------------------- 抽取门槛
 
-    /** 七大罪只可能在「千杀之后、傲娇或病娇」的器灵武器上出现。 */
+    /**
+     * 七大罪的抽取门槛：**千杀之后的已觉醒器灵武器**。
+     *
+     * <p>性格限制暂时不启用：七美德还没设计，先让四种性格共用同一套池子。
+     * 等美德做出来再把「只有傲娇/病娇」这条加回来（{@code LifePersona} 判断即可）。</p>
+     */
     public static boolean eligible(ItemStack weapon) {
         if (weapon == null || weapon.isEmpty() || !LifeHelper.isLifeWeapon(weapon)) {
             return false;
         }
-        if (!LifeHelper.isAwakened(weapon) || LifeHelper.kills(weapon) < LifeDialogueThreshold()) {
-            return false;
-        }
-        LifePersona persona = LifeHelper.persona(weapon);
-        return persona == LifePersona.TAUNT || persona == LifePersona.YANDERE;
+        return LifeHelper.isAwakened(weapon) && LifeHelper.kills(weapon) >= LifeDialogueThreshold();
     }
 
     /** 高好感门槛（千杀），与台词分层用的是同一个数。 */
@@ -223,9 +224,8 @@ public final class SevenSins {
             long heldTicks = now - state.sinSlothSince;
             int stage = heldTicks >= SLOTH_FULL_CHARGE_TICKS ? 2 : (heldTicks >= 600L ? 1 : 0);
             if (stage > state.sinSlothStage) {
+                // 只提示 + 特效，**不自动放剑气**：剑气要等真正挥剑/拉弓那一刻才发
                 state.sinSlothStage = stage;
-                double scale = stage == 2 ? 10.0D : 5.0D;
-                PerkEffects.sinSwordWave(player, scale);
                 player.displayClientMessage(net.minecraft.network.chat.Component
                         .literal(WsText.get(WsText.of(player),
                                 stage == 2 ? "ui.SevenSins.slothFull" : "ui.SevenSins.slothHalf"))
@@ -274,14 +274,24 @@ public final class SevenSins {
     }
 
     /**
-     * 平 a（命中或挥空）都会**打断并重置**蓄势，所以满档加成只对“蓄满后的下一刀”生效。
+     * 取走当前蓄势档位并清零（出手即消耗）。
+     *
+     * @return 0 = 没蓄够 30 秒；1 = 半档（≥30 秒）；2 = 满档（≥60 秒）
      */
-    public static void onSwing(ServerPlayer player) {
+    public static int consumeSloth(ServerPlayer player) {
         LifeRuntime.State state = LifeRuntime.of(player);
-        if (state.sinSlothSince > 0L) {
-            state.sinSlothSince = 0L;
-            state.sinSlothStage = 0;
+        if (state.sinSlothSince <= 0L) {
+            return 0;
         }
+        int tier = state.sinSlothStage;
+        state.sinSlothSince = 0L;
+        state.sinSlothStage = 0;
+        return Math.max(0, Math.min(2, tier));
+    }
+
+    /** 平 a（命中或挥空）都会**打断并重置**蓄势。 */
+    public static void onSwing(ServerPlayer player) {
+        consumeSloth(player);
     }
 
     /** 暴力找一遍背包里带某个罪的武器。 */

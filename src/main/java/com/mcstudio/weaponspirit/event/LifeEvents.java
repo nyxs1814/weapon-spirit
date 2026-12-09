@@ -1504,6 +1504,7 @@ public final class LifeEvents {
             if (explosive > 0.0D) {
                 arrow.getPersistentData().putDouble("life_arrow_explosive", explosive);
                 arrow.getPersistentData().putInt("life_arrow_explosive_radius", pd.getInt("life_arrow_explosive_radius"));
+                arrow.getPersistentData().putInt("life_arrow_explosive_scale", pd.getInt("life_arrow_explosive_scale"));
             }
             if (rapid > 0.0D || swift > 0.0D) {
                 arrow.setDeltaMovement(arrow.getDeltaMovement().scale(1.0D + rapid + swift));

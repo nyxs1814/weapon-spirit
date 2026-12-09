@@ -2879,8 +2879,9 @@ public final class LifeGameTests {
         cold.enchant(ModEnchantments.LIFE.get(), 2);
         LifeHelper.awaken(cold, LifePersona.COLD);
         LifeHelper.setKills(cold, 5_000);
-        check(!com.mcstudio.weaponspirit.evolution.SevenSins.eligible(cold),
-                "[SINS] 高冷武器不能刷七大罪");
+        // 性格限制暂时放开（七美德还没做）：高冷/阳光同样满足门票
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(cold),
+                "[SINS] 性格限制暂时放开，高冷 + 千杀也应满足门票");
 
         ItemStack taunt = new ItemStack(Items.DIAMOND_SWORD);
         taunt.enchant(ModEnchantments.LIFE.get(), 2);
@@ -2961,6 +2962,65 @@ public final class LifeGameTests {
         check(Math.abs(lost - 10.0F) < 0.6F,
                 "[TRUE] 真实伤害应扣满 10 点（30 护甲也减不掉），实际扣了 " + lost
                         + "，剩余 " + zombie.getHealth());
+        helper.succeed();
+    }
+
+    /**
+     * 怠惰：蓄势只在**出手时**取走 —— 30 秒档 = 1（5 倍剑气），60 秒档 = 2（10 倍剑气），
+     * 没到 30 秒是 0；取走之后立刻清零。
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void slothTiersAreConsumedOnSwing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-sloth-tier");
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        long now = level.getGameTime();
+
+        // 不到 30 秒：没有剑气档位
+        state.sinSlothSince = now - 200L;
+        state.sinSlothStage = 0;
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player) == 0,
+                "[SLOTH] 20 秒不该有剑气档位");
+
+        // 30~60 秒：半档
+        state.sinSlothSince = now - 900L;
+        state.sinSlothStage = 1;
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player) == 1,
+                "[SLOTH] 30 秒档应返回 1（5 倍剑气）");
+        check(state.sinSlothSince == 0L, "[SLOTH] 取走档位后必须清零");
+
+        // 60 秒以上：满档
+        state.sinSlothSince = now - 1_500L;
+        state.sinSlothStage = 2;
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player) == 2,
+                "[SLOTH] 60 秒档应返回 2（10 倍剑气）");
+        check(state.sinSlothSince == 0L, "[SLOTH] 取走档位后必须清零");
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player) == 0,
+                "[SLOTH] 空蓄势再取只能是 0");
+        helper.succeed();
+    }
+
+    /**
+     * 七大罪的门票：**千杀 + 已觉醒**，性格先不限制（七美德还没做）。
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void sevenSinsNeedThousandKillsRegardlessOfPersona(GameTestHelper helper) {
+        var level = helper.getLevel();
+        isolatedPlayer(level, "ws-sins-gate");
+
+        for (LifePersona persona : new LifePersona[]{LifePersona.TAUNT, LifePersona.SUNNY,
+                LifePersona.COLD, LifePersona.YANDERE}) {
+            ItemStack low = new ItemStack(Items.DIAMOND_SWORD);
+            low.enchant(ModEnchantments.LIFE.get(), 2);
+            LifeHelper.awaken(low, persona);
+            LifeHelper.setKills(low, 999);
+            check(!com.mcstudio.weaponspirit.evolution.SevenSins.eligible(low),
+                    "[SINS] 999 杀不该满足门票（" + persona + "）");
+
+            LifeHelper.setKills(low, 1_000);
+            check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(low),
+                    "[SINS] 千杀之后任何性格都应满足门票（" + persona + "）");
+        }
         helper.succeed();
     }
 

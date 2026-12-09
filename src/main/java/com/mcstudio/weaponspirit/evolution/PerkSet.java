@@ -364,6 +364,10 @@ public final class PerkSet {
                 if (!perk.legendary() || !perk.fits(bow)) {
                     continue;
                 }
+                // 传说词条同样要服从排除集：七大罪的「千杀 / 已有同一条」就是靠这里生效的
+                if (excluded.contains(perk)) {
+                    continue;
+                }
                 if (random.nextDouble() >= perk.legendChance()) {
                     continue;
                 }
