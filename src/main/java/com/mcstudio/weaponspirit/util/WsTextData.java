@@ -1657,6 +1657,11 @@ final class WsTextData {
             {"ui.LifeStage.18.5", "传说", "Legend"},
             {"ui.LifeStage.18.6", "神话", "Myth"},
             {"ui.LifeStage.18.7", "不灭", "Undying"},
+            {"ui.SevenSins.slothHalf", "（怠惰）蓄势 30 秒……再等等，还没到最重的时候。", "(Sloth) Charged for 30 seconds... not yet. Wait for the real weight."},
+            {"ui.SevenSins.slothFull", "（怠惰）蓄势满档——够了，这一刀会很重。", "(Sloth) Fully charged - enough. This next blow will be heavy."},
+            {"ui.SevenSins.gluttonyDevour", "（暴食）自己动手了：背包里少了一份食物。", "(Gluttony) Helped itself - one food item is gone from your pack."},
+            {"ui.SevenSins.gluttonyBite", "（暴食）背包里没有食物，它咬了你一口。", "(Gluttony) No food in your pack, so it bit you."},
+            {"ui.SevenSins.gluttonyFed", "（暴食）吃下了，基础攻击力加成现在是 +%s。", "(Gluttony) Devoured. Base attack bonus is now +%s."},
     };
 
     private static final Map<String, String[]> BY_ID = new HashMap<>(4096);

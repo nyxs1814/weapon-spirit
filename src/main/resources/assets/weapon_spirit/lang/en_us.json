@@ -113,5 +113,12 @@
   "msg.weapon_spirit.transfer.same_weapon": "Both sides hold the same weapon.",
   "msg.weapon_spirit.transfer.no_medium": "Put one Soul Essence (or Humanity) in the middle.",
   "advancements.weapon_spirit.ship_of_theseus.title": "Ship of Theseus",
-  "advancements.weapon_spirit.ship_of_theseus.description": "Move a spirit into a brand new vessel at the Spirit Transfer Table."
+  "advancements.weapon_spirit.ship_of_theseus.description": "Move a spirit into a brand new vessel at the Spirit Transfer Table.",
+  "perk.weapon_spirit.sin_envy": "Envy",
+  "perk.weapon_spirit.sin_gluttony": "Gluttony",
+  "perk.weapon_spirit.sin_greed": "Greed",
+  "perk.weapon_spirit.sin_lust": "Lust",
+  "perk.weapon_spirit.sin_wrath": "Wrath",
+  "perk.weapon_spirit.sin_sloth": "Sloth",
+  "perk.weapon_spirit.sin_pride": "Pride"
 }

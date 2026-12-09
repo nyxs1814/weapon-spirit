@@ -2826,4 +2826,115 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
+
+    /** 重置（reroll）必须**消耗**一次重掷次数，不能越重置越多（用户报的 bug）。 */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void rerollConsumesInsteadOfGrowing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-reroll");
+        player.getInventory().clearContent();
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.COLD);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(sword, 5_000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.setInt(sword,
+                com.mcstudio.weaponspirit.evolution.PerkSet.TAG_TOKENS, 1);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+
+        com.mcstudio.weaponspirit.evolution.EvolutionManager.tryOffer(player, sword);
+        int before = com.mcstudio.weaponspirit.evolution.PerkSet.getInt(sword,
+                com.mcstudio.weaponspirit.evolution.PerkSet.TAG_REROLLS);
+        check(before > 0, "[REROLL] 开启一次新选择后应该补到至少 1 次，实际 " + before);
+
+        check(com.mcstudio.weaponspirit.evolution.EvolutionManager.reroll(player),
+                "[REROLL] 还有次数时重掷必须成功");
+        int after = com.mcstudio.weaponspirit.evolution.PerkSet.getInt(sword,
+                com.mcstudio.weaponspirit.evolution.PerkSet.TAG_REROLLS);
+        check(after == before - 1,
+                "[REROLL] 重掷应消耗 1 次：" + before + " -> " + after + "（之前是 +2，越重置越多）");
+        helper.succeed();
+    }
+
+    /** 七大罪的抽取门槛：千杀 + 傲娇/病娇，且同一罪不会刷出第二条。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void sevenSinsEligibility(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-sins");
+
+        ItemStack fresh = new ItemStack(Items.DIAMOND_SWORD);
+        fresh.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(fresh, LifePersona.YANDERE);
+        LifeHelper.setKills(fresh, 500);
+        check(!com.mcstudio.weaponspirit.evolution.SevenSins.eligible(fresh),
+                "[SINS] 未满千杀不该达到七大罪门槛");
+
+        LifeHelper.setKills(fresh, 5_000);
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(fresh),
+                "[SINS] 病娇 + 千杀应满足门槛");
+
+        ItemStack cold = new ItemStack(Items.DIAMOND_SWORD);
+        cold.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(cold, LifePersona.COLD);
+        LifeHelper.setKills(cold, 5_000);
+        check(!com.mcstudio.weaponspirit.evolution.SevenSins.eligible(cold),
+                "[SINS] 高冷武器不能刷七大罪");
+
+        ItemStack taunt = new ItemStack(Items.DIAMOND_SWORD);
+        taunt.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(taunt, LifePersona.TAUNT);
+        LifeHelper.setKills(taunt, 5_000);
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(taunt),
+                "[SINS] 傲娇 + 千杀应满足门槛");
+
+        // 七大罪本身是传说级
+        check(com.mcstudio.weaponspirit.evolution.Perk.SIN_ENVY.legendary(),
+                "[SINS] 七大罪应标记为传说词条");
+        check(com.mcstudio.weaponspirit.evolution.Perk.sins().size() == 7, "[SINS] 应正好 7 条");
+        helper.succeed();
+    }
+
+    /** 贪婪：史诗以下失效、史诗以上翻倍，传说词条不翻倍。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void greedDoublesEpicAndAboveOnly(GameTestHelper helper) {
+        ItemStack plain = new ItemStack(Items.DIAMOND_SWORD);
+        // VOID_EDGE 的取值区间是 0.08~0.30，取上限（必定传说档），便于验证翻倍
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(plain,
+                com.mcstudio.weaponspirit.evolution.Perk.VOID_EDGE, 0.30D);
+        double base = com.mcstudio.weaponspirit.evolution.PerkSet.total(plain,
+                com.mcstudio.weaponspirit.evolution.Perk.VOID_EDGE);
+        check(Math.abs(base - 0.3D) < 1.0E-6D, "[SINS] 没带贪婪时应原样结算，实际 " + base);
+
+        ItemStack greedy = plain.copy();
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(greedy,
+                com.mcstudio.weaponspirit.evolution.Perk.SIN_GREED, 1.0D);
+        double doubled = com.mcstudio.weaponspirit.evolution.PerkSet.total(greedy,
+                com.mcstudio.weaponspirit.evolution.Perk.VOID_EDGE);
+        check(Math.abs(doubled - 0.6D) < 1.0E-6D,
+                "[SINS] 史诗以上的词条应翻倍（0.3 -> 0.6），实际 " + doubled);
+
+        // 低数值（普通档）在贪婪下直接失效
+        ItemStack greedyLow = new ItemStack(Items.DIAMOND_SWORD);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(greedyLow,
+                com.mcstudio.weaponspirit.evolution.Perk.VOID_EDGE, 0.09D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(greedyLow,
+                com.mcstudio.weaponspirit.evolution.Perk.SIN_GREED, 1.0D);
+        double gone = com.mcstudio.weaponspirit.evolution.PerkSet.total(greedyLow,
+                com.mcstudio.weaponspirit.evolution.Perk.VOID_EDGE);
+        check(Math.abs(gone) < 1.0E-6D, "[SINS] 史诗以下的词条应完全失效，实际 " + gone);
+
+        // 传说词条不翻倍
+        ItemStack legendary = new ItemStack(Items.DIAMOND_SWORD);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(legendary,
+                com.mcstudio.weaponspirit.evolution.Perk.KILL_AURA, 1.0D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(legendary,
+                com.mcstudio.weaponspirit.evolution.Perk.SIN_GREED, 1.0D);
+        double aura = com.mcstudio.weaponspirit.evolution.PerkSet.total(legendary,
+                com.mcstudio.weaponspirit.evolution.Perk.KILL_AURA);
+        check(Math.abs(aura - 1.0D) < 1.0E-6D, "[SINS] 传说词条不该被贪婪翻倍，实际 " + aura);
+        helper.succeed();
+    }
+
 }

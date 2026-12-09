@@ -567,6 +567,12 @@ public final class PerkEffects {
             return;
         }
         LivingEntity target = event.getEntity();
+        /*
+         * 七大罪 · 嫉妒：目标最大生命更高 → 追加真实伤害；更低 → 按差距削减。
+         * 放在最前面，后面的其它词条按调整后的数值继续算。
+         */
+        event.setAmount(com.mcstudio.weaponspirit.evolution.SevenSins.envyAmount(
+                weapon, player, target, event.getAmount()));
         INTENDED.put(target.getUUID(), event.getAmount());
         onPlayerDealtDamage(player, weapon, target, event);
     }

@@ -127,6 +127,10 @@ public final class LifeEvents {
         automateMelee(player);
         com.mcstudio.weaponspirit.evolution.UltimateManager.tickCharge(player);
         com.mcstudio.weaponspirit.evolution.PerkEffects.killAura(player, player.getMainHandItem());
+        // 七大罪：暴食饥饿 / 色欲掉击杀 / 怠惰蓄势 / 暴怒自伤 / 傲慢清 buff
+        com.mcstudio.weaponspirit.evolution.SevenSins.tick(player, player.getMainHandItem(),
+                LifeHelper.isLifeWeapon(player.getMainHandItem())
+                        || LifeHelper.isLifeWeapon(player.getOffhandItem()));
 
         if (player.level().isClientSide || player.tickCount % 20 != 0) {
             return;
@@ -1159,8 +1163,20 @@ public final class LifeEvents {
             mult *= 1.0D + execute;
         }
         double crit = Math.min(3.0D, PerkSet.total(weapon, Perk.CRIT));
-        if (crit > 0.0D && isCrit(player)) {
+        if (com.mcstudio.weaponspirit.evolution.SevenSins.forcesCrit(weapon)) {
+            // 暴怒之罪：必定暴击，且暴击伤害翻倍
+            mult *= 1.0D + (crit > 0.0D ? crit * 2.0D : 1.0D);
+        } else if (crit > 0.0D && isCrit(player)) {
             mult *= 1.0D + crit;
+        }
+        // 怠惰之罪：蓄势加成
+        if (PerkSet.hasSin(weapon, Perk.SIN_SLOTH)) {
+            com.mcstudio.weaponspirit.util.LifeRuntime.State sinState =
+                    com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+            if (sinState.sinSlothSince > 0L) {
+                mult *= 1.0D + com.mcstudio.weaponspirit.evolution.SevenSins.slothBonus(
+                        player.level().getGameTime() - sinState.sinSlothSince);
+            }
         }
         return mult;
     }

@@ -72,7 +72,23 @@ public enum Perk {
     /** 杀戮光环：拿在手里自动攻击范围内生物 / 自动发射锁头箭。 */
     KILL_AURA("kill_aura", Pool.BOTH, 1.0D, 1.0D, true, 0.10D),
     /** 朗基努斯之枪：极低概率，部分伤害削减目标生命上限，归零强制死亡。 */
-    LONGINUS("longinus", Pool.BOTH, 0.05D, 0.20D, true, 0.02D);
+    LONGINUS("longinus", Pool.BOTH, 0.05D, 0.20D, true, 0.02D),
+
+    // ---------------- 七大罪（传说级 · 唯一 · 千杀后 · 仅傲娇/病娇） ----------------
+    /** 嫉妒：对更强（最大生命更高）的目标追加真实伤害，对更弱的目标伤害降低。 */
+    SIN_ENVY("sin_envy", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    /** 暴食：吞噬食物永久加基础攻击力；长时间不喂会自己翻背包，失败则反噬主人。 */
+    SIN_GLUTTONY("sin_gluttony", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    /** 贪婪：史诗以下词条失效，史诗以上（本罪与其它传说除外）翻倍结算。 */
+    SIN_GREED("sin_greed", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    /** 色欲：成长速度翻倍；不拿在手上时每 10 秒掉 1 点击杀数。 */
+    SIN_LUST("sin_lust", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    /** 暴怒：必定暴击且暴击伤害翻倍；狂热期间每秒烧掉主人 2% 最大生命。 */
+    SIN_WRATH("sin_wrath", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    /** 怠惰：不吃攻速加成，改为握持蓄势，最高 +666% 下一击伤害。 */
+    SIN_SLOTH("sin_sloth", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    /** 傲慢：免疫所有 buff 与无来源伤害，造成/承受的伤害都是真实伤害。 */
+    SIN_PRIDE("sin_pride", Pool.BOTH, 1.0D, 1.0D, true, 0.03D);
 
     public enum Pool {
         MELEE, BOW, BOTH
@@ -144,6 +160,17 @@ public enum Perk {
 
     public boolean fits(boolean bow) {
         return pool == Pool.BOTH || (bow ? pool == Pool.BOW : pool == Pool.MELEE);
+    }
+
+    /** 七大罪：传说级、唯一、抽取门槛由 {@code EvolutionManager} 负责。 */
+    public boolean sin() {
+        return this == SIN_ENVY || this == SIN_GLUTTONY || this == SIN_GREED
+                || this == SIN_LUST || this == SIN_WRATH || this == SIN_SLOTH || this == SIN_PRIDE;
+    }
+
+    public static java.util.List<Perk> sins() {
+        return java.util.List.of(SIN_ENVY, SIN_GLUTTONY, SIN_GREED, SIN_LUST,
+                SIN_WRATH, SIN_SLOTH, SIN_PRIDE);
     }
 
     public static Perk byId(String id) {

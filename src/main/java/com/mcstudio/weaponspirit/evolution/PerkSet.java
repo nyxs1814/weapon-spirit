@@ -70,15 +70,58 @@ public final class PerkSet {
         return result;
     }
 
-    /** 同名词条可以叠加，取总和。 */
+    /**
+     * 同名词条可以叠加，取总和。
+     *
+     * <p>「贪婪之罪」在这里统一结算：持有该罪时，
+     * <b>史诗以下的词条一律失效</b>，史诗及以上的词条数值翻倍；
+     * 七大罪自身与其它传说词条（朗基努斯、杀戮光环……）不享受翻倍。</p>
+     */
     public static double total(ItemStack stack, Perk perk) {
+        boolean greedy = perk != Perk.SIN_GREED && hasSin(stack, Perk.SIN_GREED);
         double sum = 0.0D;
         for (Instance instance : list(stack)) {
-            if (instance.perk() == perk) {
-                sum += instance.value();
+            if (instance.perk() != perk) {
+                continue;
             }
+            if (greedy && doubledByGreed(perk)) {
+                // 普通词条：史诗以下失效，史诗以上翻倍
+                Perk.Rarity rarity = instance.rarity();
+                if (rarity == Perk.Rarity.COMMON || rarity == Perk.Rarity.RARE) {
+                    continue;
+                }
+                sum += instance.value() * 2.0D;
+                continue;
+            }
+            // 传说词条与七大罪自身：既不失灵也不翻倍，按原值结算
+            sum += instance.value();
         }
         return sum;
+    }
+
+    /** 贪婪翻倍只作用于“普通词条”，传说/七大罪例外。 */
+    private static boolean doubledByGreed(Perk perk) {
+        return !perk.legendary() && !perk.sin();
+    }
+
+    /** 这把武器是否带着某一罪（不看数值，只看有没有）。 */
+    public static boolean hasSin(ItemStack stack, Perk sin) {
+        for (Instance instance : list(stack)) {
+            if (instance.perk() == sin) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 是否带任意一罪。 */
+    public static boolean hasAnySin(ItemStack stack) {
+        for (Perk sin : Perk.sins()) {
+            if (hasSin(stack, sin)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

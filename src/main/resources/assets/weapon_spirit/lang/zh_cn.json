@@ -113,5 +113,12 @@
   "msg.weapon_spirit.transfer.same_weapon": "左右两边是同一把武器。",
   "msg.weapon_spirit.transfer.no_medium": "中间要放 1 颗灵魂精粹，或放一颗人性。",
   "advancements.weapon_spirit.ship_of_theseus.title": "忒修斯之船",
-  "advancements.weapon_spirit.ship_of_theseus.description": "用灵体转移台把器灵搬进一具全新的躯壳。"
+  "advancements.weapon_spirit.ship_of_theseus.description": "用灵体转移台把器灵搬进一具全新的躯壳。",
+  "perk.weapon_spirit.sin_envy": "嫉妒之罪",
+  "perk.weapon_spirit.sin_gluttony": "暴食之罪",
+  "perk.weapon_spirit.sin_greed": "贪婪之罪",
+  "perk.weapon_spirit.sin_lust": "色欲之罪",
+  "perk.weapon_spirit.sin_wrath": "暴怒之罪",
+  "perk.weapon_spirit.sin_sloth": "怠惰之罪",
+  "perk.weapon_spirit.sin_pride": "傲慢之罪"
 }

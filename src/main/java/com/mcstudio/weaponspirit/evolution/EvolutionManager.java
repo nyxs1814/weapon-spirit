@@ -122,15 +122,40 @@ public final class EvolutionManager {
 
     /** 开一次选择；epic = 史诗保底（三个选项都至少史诗）。 */
     private static void open(ServerPlayer player, ItemStack weapon, boolean epic) {
+        open(player, weapon, epic, true);
+    }
+
+    /**
+     * 开一次选择。
+     *
+     * @param grantRerolls 是否补充重掷次数。**只有“新的选择”才补**；
+     *                     重掷是在同一个选择里刷新选项，补了就会变成“越重置越多”。
+     */
+    private static void open(ServerPlayer player, ItemStack weapon, boolean epic, boolean grantRerolls) {
         com.mcstudio.weaponspirit.util.WsText.setContext(player);
         boolean fate = PerkSet.total(weapon, Perk.FATE) > 0.0D;
         int count = BASE_OPTIONS + (fate ? 1 : 0);
         boolean ultimateUnlocked = UltimateManager.unlocked(weapon);
         // 三叉戟没有横扫机制：随机池里直接排除「横扫继承基础伤害」
         java.util.Set<com.mcstudio.weaponspirit.evolution.Perk> excluded =
-                weapon.getItem() instanceof net.minecraft.world.item.TridentItem
-                        ? java.util.Set.of(com.mcstudio.weaponspirit.evolution.Perk.SWEEP)
-                        : java.util.Set.of();
+                new java.util.LinkedHashSet<>();
+        // 三叉戟没有横扫机制：随机池里直接排除「横扫继承基础伤害」
+        if (weapon.getItem() instanceof net.minecraft.world.item.TridentItem) {
+            excluded.add(com.mcstudio.weaponspirit.evolution.Perk.SWEEP);
+        }
+        /*
+         * 七大罪：传说级、唯一，且只在「千杀后的傲娇 / 病娇武器」上可能出现。
+         * 不满足条件的直接排除出池子；已经有某一罪的也排除，避免非作弊情况下刷出第二条。
+         */
+        if (!com.mcstudio.weaponspirit.evolution.SevenSins.eligible(weapon)) {
+            excluded.addAll(com.mcstudio.weaponspirit.evolution.Perk.sins());
+        } else {
+            for (com.mcstudio.weaponspirit.evolution.Perk sin : com.mcstudio.weaponspirit.evolution.Perk.sins()) {
+                if (com.mcstudio.weaponspirit.evolution.PerkSet.stacks(weapon, sin) > 0) {
+                    excluded.add(sin);
+                }
+            }
+        }
         /*
          * 注意：**不排除 FATE**（用户确认这是预期行为）。
          * 如果这次选到的就是「命运偏爱」，等于消耗一层又得一层 —— 净收益为 0，不会累积，
@@ -139,8 +164,10 @@ public final class EvolutionManager {
         List<PerkSet.Instance> options = PerkSet.rollOptions(count, weapon.getItem() instanceof BowItem,
                 player.getRandom(), fate, epic ? Perk.Rarity.EPIC : Perk.Rarity.COMMON, ultimateUnlocked, excluded);
         OFFERS.put(player.getUUID(), new Offer(LifeHelper.weaponId(weapon), options, epic, fate));
-        // 每次开启新的选择：重掷次数 +3（没用完的累积到下次），上限 9
-        int bank = bankForNewChoice(PerkSet.getInt(weapon, PerkSet.TAG_REROLLS));
+        // 每次开启**新的**选择：重掷次数 +3（没用完的累积到下次），上限 9
+        int bank = grantRerolls
+                ? bankForNewChoice(PerkSet.getInt(weapon, PerkSet.TAG_REROLLS))
+                : PerkSet.getInt(weapon, PerkSet.TAG_REROLLS);
         PerkSet.setInt(weapon, PerkSet.TAG_REROLLS, bank);
         sendMenu(player, weapon);
     }
@@ -217,7 +244,8 @@ public final class EvolutionManager {
             return false;
         }
         PerkSet.setInt(weapon, PerkSet.TAG_REROLLS, bank - 1);
-        open(player, weapon, offer.epic());
+        // 重掷：刷新同一组选项，**不再补次数**（之前这里会 +3，导致越重置越多）
+        open(player, weapon, offer.epic(), false);
         return true;
     }
 
@@ -272,7 +300,10 @@ public final class EvolutionManager {
 
     /** 进攻速度词条：每次词条变化 / 每秒刷新一次，幂等。 */
     public static void applyAttackSpeed(ServerPlayer player, ItemStack weapon) {
-        double haste = weapon == null ? 0.0D : Math.min(0.6D, PerkSet.total(weapon, Perk.HASTE));
+        // 怠惰之罪：完全不吃攻速加成（改用蓄势）
+        double haste = weapon == null || PerkSet.hasSin(weapon, Perk.SIN_SLOTH)
+                ? 0.0D
+                : Math.min(0.6D, PerkSet.total(weapon, Perk.HASTE));
         AttributeInstance instance = player.getAttribute(Attributes.ATTACK_SPEED);
         if (instance == null) {
             return;
@@ -381,6 +412,16 @@ public final class EvolutionManager {
                 case BLOCK -> "格挡：每次受击减伤 "
                         + String.format(Locale.ROOT, "%.1f", v) + com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.376.1");
                 case ENDER_HUNTER -> "弹射物命中末影人时不再触发末影闪避（只能靠弓近战击杀末影人获得）";
+                // ---- 七大罪（传说 · 唯一 · 千杀后 · 仅傲娇/病娇） ----
+                case SIN_ENVY -> "对最大生命高于自己的目标追加真实伤害（最多 +50% 目标最大生命）；"
+                        + "对更低的目标伤害最多 -90%";
+                case SIN_GLUTTONY -> "可吞噬食物：每 10 点饱食+饱和永久 +0.1 基础攻击力；"
+                        + "一天没喂会自己翻背包，翻不到食物就咬掉主人一半生命";
+                case SIN_GREED -> "史诗以下的词条失效，史诗以上的词条数值翻倍（本罪与其它传说除外）";
+                case SIN_LUST -> "成长速度翻倍；不拿在手上时每 10 秒掉 1 点杀敌数";
+                case SIN_WRATH -> "必定暴击且暴击伤害翻倍；狂热期间每秒损失 2% 最大生命";
+                case SIN_SLOTH -> "不吃攻速加成，改为握持蓄势：最多 60 秒，下一击最高 +666%";
+                case SIN_PRIDE -> "免疫所有 buff 与无来源伤害；造成与承受的伤害均为真实伤害，不受任何减免";
             };
         }
     }

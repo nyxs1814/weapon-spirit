@@ -1643,3 +1643,8 @@ ui.LifeStage.18.4,界面/指令/提示,src/main/java/com/mcstudio/weaponspirit/u
 ui.LifeStage.18.5,界面/指令/提示,src/main/java/com/mcstudio/weaponspirit/util/LifeStage.java:18,"源码行：private static final String[] NEUTRAL = {""初醒"", ""见血"", ""成势"", ""锋利"", ""凶名"", ""传说"", ""神话",,传说,
 ui.LifeStage.18.6,界面/指令/提示,src/main/java/com/mcstudio/weaponspirit/util/LifeStage.java:18,"源码行：private static final String[] NEUTRAL = {""初醒"", ""见血"", ""成势"", ""锋利"", ""凶名"", ""传说"", ""神话",,神话,
 ui.LifeStage.18.7,界面/指令/提示,src/main/java/com/mcstudio/weaponspirit/util/LifeStage.java:18,"源码行：private static final String[] NEUTRAL = {""初醒"", ""见血"", ""成势"", ""锋利"", ""凶名"", ""传说"", ""神话",,不灭,
+ui.SevenSins.slothHalf,界面/指令/提示,SevenSinsEvents.java,七大罪提示,,（怠惰）蓄势 30 秒……再等等，还没到最重的时候。,(Sloth) Charged for 30 seconds... not yet. Wait for the real weight.
+ui.SevenSins.slothFull,界面/指令/提示,SevenSinsEvents.java,七大罪提示,,（怠惰）蓄势满档——够了，这一刀会很重。,(Sloth) Fully charged - enough. This next blow will be heavy.
+ui.SevenSins.gluttonyDevour,界面/指令/提示,SevenSinsEvents.java,七大罪提示,,（暴食）自己动手了：背包里少了一份食物。,(Gluttony) Helped itself - one food item is gone from your pack.
+ui.SevenSins.gluttonyBite,界面/指令/提示,SevenSinsEvents.java,七大罪提示,,（暴食）背包里没有食物，它咬了你一口。,"(Gluttony) No food in your pack, so it bit you."
+ui.SevenSins.gluttonyFed,界面/指令/提示,SevenSinsEvents.java,七大罪提示,%s,（暴食）吃下了，基础攻击力加成现在是 +%s。,(Gluttony) Devoured. Base attack bonus is now +%s.

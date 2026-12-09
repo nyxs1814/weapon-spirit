@@ -45,6 +45,16 @@ public final class LifeRuntime {
         public boolean waveFromRight;
         /** 剑气**特效**的最小间隔（tick）。伤害有伤害的冷却，特效只要别一帧刷一片。 */
         public long nextWaveVisualTick;
+
+        // ---- 七大罪 ----
+        /** 色欲：下一次扣击杀的时间。 */
+        public long sinLustNextDrain;
+        /** 暴怒：下一次自伤的时间。 */
+        public long sinWrathNextBurn;
+        /** 怠惰：开始蓄势的游戏刻（0 = 没在蓄势）。 */
+        public long sinSlothSince;
+        /** 怠惰：已经提示过哪一档（0 = 未满 30 秒，1 = 30 秒，2 = 60 秒满档）。 */
+        public int sinSlothStage;
         /** 大招蓄力：结束刻与目标武器 id（0 表示没在蓄力）。 */
         public long chargeEndTick;
         public UUID chargeWeaponId;
