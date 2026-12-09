@@ -312,8 +312,8 @@ public final class LifeClientSwordWave {
             emitArc(matrix, shift, dir, up, radius, halfWidth, arcSpan, lean,
                     rgb[0], rgb[1], rgb[2], layerAlpha);
             if (wave.cross()) {
-                // 十字剑气：再画一条反向倾斜的弧，从玩家视角看就是一个大 X
-                emitArc(matrix, shift, dir, up, radius, halfWidth, arcSpan, -lean,
+                // 十字剑气：两条弧反向大幅倾斜（±52°），从玩家视角看就是一个明显的大 X
+                emitArc(matrix, shift, dir, up, radius, halfWidth * 1.35F, arcSpan * 1.15F, -lean,
                         rgb[0], rgb[1], rgb[2], layerAlpha);
             }
         }
@@ -336,7 +336,7 @@ public final class LifeClientSwordWave {
                                 float r, float g, float b, float alpha) {
         final int steps = 9;
         var buffer = com.mojang.blaze3d.vertex.Tesselator.getInstance().getBuilder();
-        float leanRad = (float) Math.toRadians(lean * 20.0D);
+        float leanRad = (float) Math.toRadians(lean * 52.0D);
         float cosLean = (float) Math.cos(leanRad);
         float sinLean = (float) Math.sin(leanRad);
 

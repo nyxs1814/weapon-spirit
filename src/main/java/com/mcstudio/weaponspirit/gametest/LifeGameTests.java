@@ -3240,4 +3240,90 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
+
+    /** 量一下：蓄势剑气打在同一只怪身上的伤害，必须明显高于无蓄势。 */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void slothWaveDamageCarriesChargeBonus(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-sloth-dmg");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.setYRot(0.0F);
+        player.setXRot(0.0F);
+        player.getInventory().clearContent();
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.YANDERE);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(sword, 5_000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.SIN_SLOTH, 1.0D);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+
+        // 直接调 sinSwordWave 比较两个加成下的伤害
+        var plain = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 6, 1, 2);
+        plain.setNoAi(true);
+        plain.moveTo(player.getX(), player.getY(), player.getZ() + 6.0D, 0.0F, 0.0F);
+        plain.setHealth(plain.getMaxHealth());
+        float beforePlain = plain.getHealth();
+        com.mcstudio.weaponspirit.evolution.PerkEffects.sinSwordWave(player, 5.0D, 0.0D);
+        float plainLost = beforePlain - plain.getHealth();
+
+        var charged = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 9, 1, 2);
+        charged.setNoAi(true);
+        charged.moveTo(player.getX(), player.getY(), player.getZ() + 6.0D, 0.0F, 0.0F);
+        charged.setHealth(charged.getMaxHealth());
+        float beforeCharged = charged.getHealth();
+        com.mcstudio.weaponspirit.evolution.PerkEffects.sinSwordWave(player, 5.0D, 6.66D);
+        float chargedLost = beforeCharged - charged.getHealth();
+
+        check(plainLost > 0.1F, "[SLOTH-DMG] 无蓄势也要打出伤害，实际 " + plainLost);
+        check(chargedLost > plainLost * 3.0F,
+                "[SLOTH-DMG] 满蓄势伤害应远高于无蓄势：无=" + plainLost + " 有=" + chargedLost);
+        helper.succeed();
+    }
+
+    /** 量一下：爆炸箭的落点伤害同样要吃蓄势倍率。 */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void slothExplosionDamageCarriesChargeBonus(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-sloth-boom");
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(bow, LifePersona.YANDERE);
+        LifeHelper.setOwner(bow, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(bow, 5_000);
+        player.getInventory().setItem(0, bow);
+        player.getInventory().selected = 0;
+
+        float[] lost = new float[2];
+        for (int i = 0; i < 2; i++) {
+            var arrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
+            arrow.setBaseDamage(5.0D);
+            var pd = arrow.getPersistentData();
+            pd.putDouble("life_arrow_explosive", 0.6D);
+            pd.putInt("life_arrow_explosive_radius", 1);
+            pd.putInt("life_arrow_explosive_scale", i == 0 ? 1 : 5);
+            // 箭上用的是 TAG_ARROW_MULT（life_arrow_mult），不是玩家身上的 PD_ARROW_MULT
+            pd.putDouble(com.mcstudio.weaponspirit.util.LifeHelper.TAG_ARROW_MULT,
+                    i == 0 ? 1.0D : 7.66D);
+
+            var target = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 3, 1, 3 + i * 3);
+            target.setNoAi(true);
+            target.setHealth(target.getMaxHealth());
+            float before = target.getHealth();
+            com.mcstudio.weaponspirit.event.LifeEvents.onArrowLanded(arrow,
+                    new net.minecraft.world.phys.Vec3(target.getX(), target.getY(), target.getZ()));
+            lost[i] = before - target.getHealth();
+        }
+
+        check(lost[0] > 0.1F, "[SLOTH-BOOM] 普通爆炸箭应该能炸到目标，实际 " + lost[0]);
+        check(lost[1] > lost[0] * 3.0F,
+                "[SLOTH-BOOM] 蓄势爆炸伤害必须更高：普通=" + lost[0] + " 蓄势=" + lost[1]);
+        helper.succeed();
+    }
+
 }

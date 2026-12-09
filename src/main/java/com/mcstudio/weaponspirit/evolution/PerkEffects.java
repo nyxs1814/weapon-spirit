@@ -829,20 +829,39 @@ public final class PerkEffects {
                 e -> e.isAlive() && !e.isSpectator() && !isFriendly(player, e))) {
             LifeEvents.applySecondaryDamage(player, victim, damage);
         }
+        /*
+         * 特效强度跟着半径走：普通爆炸箭半径 3.2 格，怠惰半档 5 倍、满档 10 倍。
+         * 之前粒子数是写死的（1 个 emitter + 6 个爆炸），半径再大看起来也还是"一个小炸点"。
+         */
+        float boom = (float) Math.max(1.0D, radius / 3.2D);
+        int emitters = Math.min(10, 1 + (int) Math.round(boom * 1.5D));
+        int bursts = Math.min(60, Math.round(6 * boom * boom));
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
-                center.x, center.y + 0.2D, center.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                center.x, center.y + 0.2D, center.z, emitters,
+                radius * 0.35D, 0.4D, radius * 0.35D, 0.0D);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
-                center.x, center.y + 0.3D, center.z, 6, radius * 0.4D, 0.2D, radius * 0.4D, 0.0D);
+                center.x, center.y + 0.3D, center.z, bursts, radius * 0.4D, 0.25D, radius * 0.4D, 0.0D);
         net.minecraft.core.particles.ParticleOptions extra = switch (persona) {
             case SUNNY -> net.minecraft.core.particles.ParticleTypes.END_ROD;
             case TAUNT -> net.minecraft.core.particles.ParticleTypes.CRIT;
             case COLD -> net.minecraft.core.particles.ParticleTypes.SNOWFLAKE;
             case YANDERE -> net.minecraft.core.particles.ParticleTypes.SOUL;
         };
-        level.sendParticles(extra, center.x, center.y + 0.4D, center.z, 30, radius * 0.4D, 0.4D, radius * 0.4D, 0.05D);
+        level.sendParticles(extra, center.x, center.y + 0.4D, center.z,
+                Math.min(200, Math.round(30 * boom)), radius * 0.45D, 0.5D, radius * 0.45D, 0.05D);
+        // 大爆炸额外补一圈向外扩散的尘埃，让"范围"看得出来
+        if (boom > 1.5F) {
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                    center.x, center.y + 0.6D, center.z,
+                    Math.min(240, Math.round(24 * boom * boom)), radius * 0.55D, 0.9D, radius * 0.55D, 0.12D);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SWEEP_ATTACK,
+                    center.x, center.y + 0.5D, center.z,
+                    Math.min(24, Math.round(4 * boom)), radius, 0.4D, radius, 0.0D);
+        }
         level.playSound(null, center.x, center.y, center.z,
                 net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
-                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+                net.minecraft.sounds.SoundSource.PLAYERS,
+                1.0F, Math.max(0.45F, 1.0F - 0.08F * boom));
         } finally {
             IN_HANDLER.set(outer);
         }
