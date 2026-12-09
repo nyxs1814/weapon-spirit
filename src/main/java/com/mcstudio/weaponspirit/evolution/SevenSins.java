@@ -300,6 +300,19 @@ public final class SevenSins {
         return Math.max(0, Math.min(2, tier));
     }
 
+    /**
+     * 当前蓄势带来的伤害加成（0 → 6.66），**不消耗**。
+     *
+     * <p>用于"快照"：剑气 / 爆炸箭要在消耗之前把加成取出来，才能真正吃到 666%。</p>
+     */
+    public static double currentSlothBonus(ServerPlayer player) {
+        LifeRuntime.State state = LifeRuntime.of(player);
+        if (state.sinSlothSince <= 0L) {
+            return 0.0D;
+        }
+        return slothBonus(player.level().getGameTime() - state.sinSlothSince);
+    }
+
     /** 平 a（命中或挥空）都会**打断并重置**蓄势。 */
     public static void onSwing(ServerPlayer player) {
         consumeSloth(player);

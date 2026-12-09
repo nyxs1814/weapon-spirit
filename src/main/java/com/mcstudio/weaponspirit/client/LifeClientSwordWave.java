@@ -45,7 +45,7 @@ public final class LifeClientSwordWave {
     private static final int MAX_ACTIVE = 12;
 
     private record Wave(Vec3 origin, Vec3 dir, boolean fromRight, LifePersona persona,
-                        float length, long startTick, int life) {
+                        float length, long startTick, int life, boolean cross) {
     }
 
     /**
@@ -70,7 +70,7 @@ public final class LifeClientSwordWave {
 
     /** 收一道剑气（由网络包在客户端主线程调用）。 */
     public static void add(double x, double y, double z, float dirX, float dirY, float dirZ,
-                           boolean fromRight, int personaOrdinal, float length) {
+                           boolean fromRight, int personaOrdinal, float length, boolean cross) {
         if (broken) {
             return;
         }
@@ -86,7 +86,7 @@ public final class LifeClientSwordWave {
             ACTIVE.remove(0);
         }
         ACTIVE.add(new Wave(new Vec3(x, y, z), dir.normalize(), fromRight, personas[personaOrdinal],
-                Math.max(1.5F, Math.min(16.0F, length)), ticks, LIFE_TICKS));
+                Math.max(1.5F, Math.min(160.0F, length)), ticks, LIFE_TICKS, cross));
     }
 
     /** 供调试观察：当前有几道还在画。 */
@@ -160,14 +160,14 @@ public final class LifeClientSwordWave {
         Vec3 eye = player.getEyePosition();
         // 正前方：施法者视角看到的是“斜线”
         add(eye.x, eye.y, eye.z, (float) look.x, (float) look.y, (float) look.z,
-                (ticks / 6) % 2 == 1, LifePersona.COLD.ordinal(), 4.5F);
+                (ticks / 6) % 2 == 1, LifePersona.COLD.ordinal(), 4.5F, false);
         if (ticks % 12 == 0) {
             // 横向飞：相机正好在它的侧面，看到的是“半月弧”
             Vec3 right = new Vec3(-look.z, 0.0D, look.x);
             if (right.lengthSqr() > 1.0E-6D) {
                 right = right.normalize();
                 add(eye.x, eye.y, eye.z, (float) right.x, 0.0F, (float) right.z,
-                        false, LifePersona.SUNNY.ordinal(), 4.5F);
+                        false, LifePersona.SUNNY.ordinal(), 4.5F, false);
             }
         }
         // 截图排期：布景关掉时没有别的东西会触发截图，这里自己排一组
@@ -311,6 +311,11 @@ public final class LifeClientSwordWave {
             float layerAlpha = layer == 0 ? alpha * 1.0F : alpha * 0.70F;
             emitArc(matrix, shift, dir, up, radius, halfWidth, arcSpan, lean,
                     rgb[0], rgb[1], rgb[2], layerAlpha);
+            if (wave.cross()) {
+                // 十字剑气：再画一条反向倾斜的弧，从玩家视角看就是一个大 X
+                emitArc(matrix, shift, dir, up, radius, halfWidth, arcSpan, -lean,
+                        rgb[0], rgb[1], rgb[2], layerAlpha);
+            }
         }
         pose.popPose();
     }

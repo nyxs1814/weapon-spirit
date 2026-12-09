@@ -102,8 +102,14 @@ public final class LifeNetwork {
                     var player = context.get().getSender();
                     if (player != null) {
                         // 空挥：客户端打不到实体时才会发这个包（“剑气”词条靠它触发）
-                        // 怠惰：挥空同样算一次出手，蓄势清零
-                        com.mcstudio.weaponspirit.evolution.SevenSins.onSwing(player);
+                        // 怠惰：挥空同样算一次出手；近战武器把蓄势化成十字剑气（弓箭走拉弓路径）
+                        var swingWeapon = player.getMainHandItem();
+                        double slothBonus = com.mcstudio.weaponspirit.evolution.SevenSins.currentSlothBonus(player);
+                        int slothTier = com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player);
+                        if (slothTier > 0 && !(swingWeapon.getItem() instanceof net.minecraft.world.item.BowItem)) {
+                            com.mcstudio.weaponspirit.evolution.PerkEffects.sinSwordWave(player,
+                                    slothTier == 2 ? 10.0D : 5.0D, slothBonus);
+                        }
                         com.mcstudio.weaponspirit.evolution.PerkEffects.airSwordWave(player);
                         context.get().setPacketHandled(true);
                     }
@@ -161,7 +167,7 @@ public final class LifeNetwork {
                             com.mcstudio.weaponspirit.client.LifeClientSwordWave.add(
                                     msg.x(), msg.y(), msg.z(),
                                     msg.dirX(), msg.dirY(), msg.dirZ(),
-                                    msg.fromRight(), msg.persona(), msg.length());
+                                    msg.fromRight(), msg.persona(), msg.length(), msg.cross());
                         }
                     });
                     ctx.get().setPacketHandled(true);
@@ -591,7 +597,7 @@ public final class LifeNetwork {
      */
     public record SwordWaveFx(double x, double y, double z,
                               float dirX, float dirY, float dirZ,
-                              boolean fromRight, int persona, float length) {
+                              boolean fromRight, int persona, float length, boolean cross) {
         public static void encode(SwordWaveFx packet, FriendlyByteBuf buffer) {
             buffer.writeDouble(packet.x());
             buffer.writeDouble(packet.y());
@@ -602,20 +608,21 @@ public final class LifeNetwork {
             buffer.writeBoolean(packet.fromRight());
             buffer.writeVarInt(packet.persona());
             buffer.writeFloat(packet.length());
+            buffer.writeBoolean(packet.cross());
         }
 
         public static SwordWaveFx decode(FriendlyByteBuf buffer) {
             return new SwordWaveFx(buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
                     buffer.readFloat(), buffer.readFloat(), buffer.readFloat(),
-                    buffer.readBoolean(), buffer.readVarInt(), buffer.readFloat());
+                    buffer.readBoolean(), buffer.readVarInt(), buffer.readFloat(), buffer.readBoolean());
         }
     }
 
     /** 把一道剑气广播给附近客户端（含自己）。 */
     public static void sendSwordWave(ServerPlayer caster, double x, double y, double z,
-                                     float dirX, float dirY, float dirZ,
+                                     float dirX, float dirY, float dirZ, boolean cross,
                                      boolean fromRight, int persona, float length) {
-        var packet = new SwordWaveFx(x, y, z, dirX, dirY, dirZ, fromRight, persona, length);
+        var packet = new SwordWaveFx(x, y, z, dirX, dirY, dirZ, fromRight, persona, length, cross);
         for (ServerPlayer target : caster.server.getPlayerList().getPlayers()) {
             if (target.level() == caster.level() && target.distanceTo(caster) <= 48.0D) {
                 CHANNEL.send(PacketDistributor.PLAYER.with(() -> target), packet);

@@ -3228,6 +3228,9 @@ public final class LifeGameTests {
                 "[SLOTH] 满档应把这一箭标成 10 倍爆炸，实际 " + pd.getInt("life_arrow_explosive_scale"));
         check(pd.getDouble("life_arrow_explosive") > 0.0D,
                 "[SLOTH] 没有爆炸箭词条也要让它炸");
+        check(pd.getDouble(com.mcstudio.weaponspirit.util.LifeHelper.PD_ARROW_MULT) > 3.0D,
+                "[SLOTH] 满档蓄势的伤害加成必须进到箭的倍率里（应远大于 3），实际 "
+                        + pd.getDouble(com.mcstudio.weaponspirit.util.LifeHelper.PD_ARROW_MULT));
 
         // 第二次拉弓：蓄势已经被清，不该继续叠倍率
         var second = new net.minecraftforge.event.entity.player.ArrowLooseEvent(player, bow, level, 20, true);

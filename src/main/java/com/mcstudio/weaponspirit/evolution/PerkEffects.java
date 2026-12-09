@@ -712,6 +712,13 @@ public final class PerkEffects {
      * @param scale 大小与射程倍率
      */
     public static void sinSwordWave(ServerPlayer player, double scale) {
+        sinSwordWave(player, scale, 0.0D);
+    }
+
+    /**
+     * @param slothBonus 蓄势的伤害加成（0~6.66），**必须在消耗之前取好**
+     */
+    public static void sinSwordWave(ServerPlayer player, double scale, double slothBonus) {
         if (!(player.level() instanceof ServerLevel level) || scale <= 0.0D) {
             return;
         }
@@ -721,9 +728,12 @@ public final class PerkEffects {
             pct = 0.6D;      // 没有剑气词条也照样打出，取词条区间上限作为默认倍率
         }
         long now = level.getGameTime();
-        broadcastSlash(player, LifeHelper.personaOrCold(weapon), now, (float) (AIR_WAVE_LENGTH * scale));
+        // 十字剑气：从玩家视角看是一个大 X
+        broadcastSlash(player, LifeHelper.personaOrCold(weapon), now,
+                (float) (AIR_WAVE_LENGTH * scale), true);
         float damage = (float) (player.getAttributeValue(
-                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * pct * scale * 0.35D);
+                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
+                * pct * scale * 0.35D * (1.0D + Math.max(0.0D, slothBonus)));
         sweepCone(player, damage, AIR_WAVE_LENGTH * scale, AIR_WAVE_HALF_WIDTH * scale);
     }
 
@@ -746,6 +756,11 @@ public final class PerkEffects {
      * @param length 剑气长度（格），决定光刃推进多远、扩散多大
      */
     private static void broadcastSlash(ServerPlayer player, LifePersona persona, long now, float length) {
+        broadcastSlash(player, persona, now, length, false);
+    }
+
+    private static void broadcastSlash(ServerPlayer player, LifePersona persona, long now, float length,
+                                       boolean cross) {
         com.mcstudio.weaponspirit.util.LifeRuntime.State state =
                 com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
         if (now < state.nextWaveVisualTick) {
@@ -760,7 +775,7 @@ public final class PerkEffects {
         Vec3 origin = player.getEyePosition().subtract(0.0D, 0.15D, 0.0D);
         com.mcstudio.weaponspirit.net.LifeNetwork.sendSwordWave(player,
                 origin.x, origin.y, origin.z,
-                (float) look.x, (float) look.y, (float) look.z,
+                (float) look.x, (float) look.y, (float) look.z, cross,
                 fromRight, persona.ordinal(), length);
         player.level().playSound(null, origin.x, origin.y, origin.z,
                 net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP,
