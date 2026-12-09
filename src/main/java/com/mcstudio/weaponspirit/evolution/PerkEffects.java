@@ -555,8 +555,8 @@ public final class PerkEffects {
     /** 玩家造成伤害时挂词条（巨人杀手 / 摄魂 / 朗基努斯）。 */
     @SubscribeEvent
     public static void onDealtDamage(LivingHurtEvent event) {
-        // 我们自己追加伤害时触发的事件，直接忽略（否则无限递归）
-        if (IN_HANDLER.get()) {
+        // 我们自己追加伤害时触发的事件，直接忽略（否则无限递归 / 双倍结算）
+        if (IN_HANDLER.get() || com.mcstudio.weaponspirit.evolution.SevenSins.inTrueDamage()) {
             return;
         }
         if (!(event.getSource().getEntity() instanceof ServerPlayer player) || player.level().isClientSide) {
@@ -571,8 +571,19 @@ public final class PerkEffects {
          * 七大罪 · 嫉妒：目标最大生命更高 → 追加真实伤害；更低 → 按差距削减。
          * 放在最前面，后面的其它词条按调整后的数值继续算。
          */
-        event.setAmount(com.mcstudio.weaponspirit.evolution.SevenSins.envyAmount(
-                weapon, player, target, event.getAmount()));
+        float[] envy = com.mcstudio.weaponspirit.evolution.SevenSins.envySplit(
+                weapon, player, target, event.getAmount());
+        event.setAmount(envy[0]);
+        if (envy[1] > 0.0F) {
+            // 追加的那一段是真伤：走原版虚空伤害，护甲/抗性都吃不到
+            boolean outer = IN_HANDLER.get();
+            IN_HANDLER.set(Boolean.TRUE);
+            try {
+                com.mcstudio.weaponspirit.evolution.SevenSins.trueDamage(player, target, envy[1]);
+            } finally {
+                IN_HANDLER.set(outer);
+            }
+        }
         INTENDED.put(target.getUUID(), event.getAmount());
         onPlayerDealtDamage(player, weapon, target, event);
     }

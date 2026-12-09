@@ -3044,4 +3044,61 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
+
+    /**
+     * 傲慢：**自己打出去的伤害也是真伤**。
+     *
+     * <p>同一把傲慢剑、同样的伤害值，分别打「30 护甲」和「0 护甲」两只僵尸：
+     * 掉血必须一样多 —— 只要护甲还能减伤，这条就会红。（不写死具体数值，
+     * 因为伤害还要乘成长倍率。）</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void prideDealtDamageIgnoresArmor(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-pride");
+        player.getInventory().clearContent();
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.YANDERE);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(sword, 5_000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.SIN_PRIDE, 1.0D);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+
+        var armored = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 2);
+        var bare = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 4, 1, 2);
+        armored.setNoAi(true);
+        bare.setNoAi(true);
+        armored.setHealth(armored.getMaxHealth());
+        bare.setHealth(bare.getMaxHealth());
+        var armor = armored.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR);
+        check(armor != null, "[PRIDE] 僵尸应该有护甲属性");
+        armor.setBaseValue(30.0D);
+        var bareArmor = bare.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR);
+        if (bareArmor != null) {
+            bareArmor.setBaseValue(0.0D);
+        }
+
+        float armoredBefore = armored.getHealth();
+        float bareBefore = bare.getHealth();
+        var first = new net.minecraftforge.event.entity.living.LivingHurtEvent(
+                armored, player.damageSources().playerAttack(player), 10.0F);
+        com.mcstudio.weaponspirit.event.LifeEvents.onHurt(first);
+        var second = new net.minecraftforge.event.entity.living.LivingHurtEvent(
+                bare, player.damageSources().playerAttack(player), 10.0F);
+        com.mcstudio.weaponspirit.event.LifeEvents.onHurt(second);
+
+        float lostArmored = armoredBefore - armored.getHealth();
+        float lostBare = bareBefore - bare.getHealth();
+        check(first.isCanceled() && second.isCanceled(),
+                "[PRIDE] 原事件应被取消，改由真伤通道结算");
+        check(lostArmored > 1.0F, "[PRIDE] 傲慢剑必须真的打出伤害，实际 " + lostArmored);
+        check(Math.abs(lostArmored - lostBare) < 0.6F,
+                "[PRIDE] 30 护甲不该减少伤害：有甲掉 " + lostArmored + "，无甲掉 " + lostBare);
+        helper.succeed();
+    }
+
 }

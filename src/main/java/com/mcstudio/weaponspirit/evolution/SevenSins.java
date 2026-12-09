@@ -86,18 +86,29 @@ public final class SevenSins {
      * 比持有者低，就按差距比例削减这次伤害（最多削 90%）。
      */
     public static float envyAmount(ItemStack weapon, ServerPlayer player, LivingEntity target, float amount) {
+        return envySplit(weapon, player, target, amount)[0];
+    }
+
+    /**
+     * 嫉妒拆成两段：{@code [0]} 是调整后的**普通伤害**（对更弱的目标按差距削减），
+     * {@code [1]} 是**要单独追加的真实伤害**（对更强的目标，按差距比例，封顶目标最大生命的 50%）。
+     *
+     * <p>追加的那段必须走真伤通道，否则会被护甲吃掉 —— 之前的实现只是把数值加进普通伤害里，
+     * 等于白给。</p>
+     */
+    public static float[] envySplit(ItemStack weapon, ServerPlayer player, LivingEntity target, float amount) {
         if (!PerkSet.hasSin(weapon, Perk.SIN_ENVY) || target == null || player == null) {
-            return amount;
+            return new float[]{amount, 0.0F};
         }
         float holderMax = Math.max(1.0F, player.getMaxHealth());
         float targetMax = Math.max(1.0F, target.getMaxHealth());
         double ratio = (targetMax - holderMax) / (double) holderMax;
         if (ratio > 0.0D) {
             float bonus = (float) (Math.min(0.5D, ratio) * targetMax);
-            return amount + bonus;
+            return new float[]{amount, bonus};
         }
         double cut = Math.min(0.9D, -ratio);
-        return (float) (amount * (1.0D - cut));
+        return new float[]{(float) (amount * (1.0D - cut)), 0.0F};
     }
 
     // ---------------------------------------------------------------- 暴食

@@ -842,7 +842,9 @@ public final class LifeEvents {
 
     @SubscribeEvent
     public static void onHurt(LivingHurtEvent event) {
-        if (applyingSecondary || event.getSource().is(LifeDamageTypes.VOID)) {
+        // 我们自己的真伤（原版虚空伤害）会再触发一次事件，必须在这里截住，否则会重复结算
+        if (applyingSecondary || com.mcstudio.weaponspirit.evolution.SevenSins.inTrueDamage()
+                || event.getSource().is(LifeDamageTypes.VOID)) {
             return;
         }
         long now = event.getEntity().level().getGameTime();
@@ -920,6 +922,18 @@ public final class LifeEvents {
             applyVoid(player, event.getEntity(), (float) (base * voidPct));
         } else {
             event.setAmount(base);
+        }
+
+        /*
+         * 傲慢：**造成的伤害也是真实伤害**。
+         * 把这一击整体改成原版虚空伤害（bypasses_armor / resistance / effects / invulnerability），
+         * 护甲、抗性提升、保护附魔全部无效。
+         */
+        if (PerkSet.hasSin(weapon, Perk.SIN_PRIDE)) {
+            float trueAmount = event.getAmount();
+            event.setCanceled(true);
+            com.mcstudio.weaponspirit.evolution.SevenSins.trueDamage(player, event.getEntity(), trueAmount);
+            return;
         }
 
         double sweep = Math.min(1.0D, PerkSet.total(weapon, Perk.SWEEP));
