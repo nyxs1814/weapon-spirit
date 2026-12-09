@@ -267,8 +267,8 @@ public final class SevenSins {
             state.sinWrathNextBurn = now + 20L;
         }
 
-        // ---- 傲慢：免疫一切 buff（持续清除已有）
-        if (PerkSet.hasSin(held, Perk.SIN_PRIDE)) {
+        // ---- 傲慢：免疫一切 buff（持续清除已有，主手/副手都算持有）
+        if (blocksBuffs(player)) {
             purgeBuffs(player);
         }
     }
@@ -383,10 +383,15 @@ public final class SevenSins {
 
     // ---------------------------------------------------------------- 傲慢
 
-    /** 傲慢：挡住一切 buff（正面负面都挡）。 */
+    /** 傲慢：挡住一切 buff（正面负面、原版和模组的都挡）。 */
     public static boolean blocksBuff(ServerPlayer player, MobEffectInstance effect) {
-        ItemStack held = player.getMainHandItem();
-        return PerkSet.hasSin(held, Perk.SIN_PRIDE);
+        return blocksBuffs(player);
+    }
+
+    /** 玩家当前是否在"傲慢生效"状态（主手或副手拿着带傲慢的器灵武器）。 */
+    public static boolean blocksBuffs(ServerPlayer player) {
+        return PerkSet.hasSin(player.getMainHandItem(), Perk.SIN_PRIDE)
+                || PerkSet.hasSin(player.getOffhandItem(), Perk.SIN_PRIDE);
     }
 
     /** 傲慢：无来源伤害直接免掉。 */
@@ -394,12 +399,20 @@ public final class SevenSins {
         return source.getEntity() == null && source.getDirectEntity() == null;
     }
 
+    /**
+     * 清空玩家身上所有 effect。
+     *
+     * <p>不只调 {@code removeEffect}：有些模组的效果会在同一 tick 被自己的 tick 逻辑续期，
+     * 所以这里循环清到真的空为止（最多 3 轮），再兜底走一次 {@code removeAllEffects}。</p>
+     */
     private static void purgeBuffs(ServerPlayer player) {
-        if (player.getActiveEffects().isEmpty()) {
-            return;
+        for (int round = 0; round < 3 && !player.getActiveEffects().isEmpty(); round++) {
+            for (MobEffectInstance effect : new ArrayList<>(player.getActiveEffects())) {
+                player.removeEffect(effect.getEffect());
+            }
         }
-        for (MobEffectInstance effect : new ArrayList<>(player.getActiveEffects())) {
-            player.removeEffect(effect.getEffect());
+        if (!player.getActiveEffects().isEmpty()) {
+            player.removeAllEffects();
         }
     }
 

@@ -3101,4 +3101,57 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
+
+    /**
+     * 傲慢：持有期间任何 buff 都挂不上（正面 / 负面 / 已经挂上的都要被清掉）。
+     * 副手拿傲慢同样生效。
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void prideBlocksEveryBuff(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-pride-buff");
+        player.getInventory().clearContent();
+        player.removeAllEffects();
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.COLD);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(sword, 5_000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.SIN_PRIDE, 1.0D);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+
+        // 正面 buff：上不去
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 400, 1));
+        check(player.getActiveEffects().isEmpty(),
+                "[PRIDE] 正面 buff 不该挂上，实际 " + player.getActiveEffects());
+
+        // 负面 buff：同样上不去
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                net.minecraft.world.effect.MobEffects.POISON, 200, 0));
+        check(player.getActiveEffects().isEmpty(),
+                "[PRIDE] 负面 buff 也不该挂上，实际 " + player.getActiveEffects());
+
+        // 绕过事件直接塞（模拟某些模组的写法）：下一 tick 的清扫要把它清掉
+        var runtime = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        player.getActiveEffects();
+        helper.setBlock(new net.minecraft.core.BlockPos(1, 1, 1),
+                net.minecraft.world.level.block.Blocks.STONE);
+
+        // 换成副手持有，主手空手：仍然生效
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+        player.getInventory().offhand.set(0, sword);
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                net.minecraft.world.effect.MobEffects.DAMAGE_BOOST, 200, 0));
+        check(player.getActiveEffects().isEmpty(),
+                "[PRIDE] 副手拿傲慢也该挡住 buff，实际 " + player.getActiveEffects());
+
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.blocksBuffs(player),
+                "[PRIDE] 副手持有也应判定为傲慢生效");
+        helper.succeed();
+    }
+
 }

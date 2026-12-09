@@ -27,16 +27,38 @@ public final class SevenSinsEvents {
     private SevenSinsEvents() {
     }
 
-    /** 傲慢：持有期间**任何** buff 都上不上（正面负面一律拒绝）。 */
-    @SubscribeEvent
+    /**
+     * 傲慢：持有期间**任何** buff 都上不上（正面负面、原版模组一律拒绝）。
+     *
+     * <p>用 HIGHEST 优先级，别让别的模组在后面又把结果改回 allow。</p>
+     */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
     public static void onEffectApplicable(MobEffectEvent.Applicable event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        ItemStack held = player.getMainHandItem();
-        if (PerkSet.hasSin(held, com.mcstudio.weaponspirit.evolution.Perk.SIN_PRIDE)) {
-            event.setResult(Event.Result.DENY);
+        if (!SevenSins.blocksBuffs(player)) {
+            return;
         }
+        event.setResult(Event.Result.DENY);
+    }
+
+    /**
+     * 傲慢：保险丝。
+     *
+     * <p>有些模组的 buff 不走 {@code Applicable}（自己 mixin 塞、或者同一 tick 反复续期），
+     * 光靠"拒绝"拦不住。这里在 effect **已经挂上去之后**再摘一次，
+     * 配合每 tick 的清扫，续期也追不上。</p>
+     */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void onEffectAdded(MobEffectEvent.Added event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (!SevenSins.blocksBuffs(player)) {
+            return;
+        }
+        player.removeEffect(event.getEffectInstance().getEffect());
     }
 
     /** 傲慢：免疫所有“没有来源”的伤害（环境伤害、指令、自伤型 effect 等）。 */
