@@ -2782,4 +2782,48 @@ public final class LifeGameTests {
         });
     }
 
+
+    /**
+     * 玩家语言必须活过死亡重生。
+     *
+     * <p>重生会换一个新的 {@code ServerPlayer}，它的 {@code getLanguage()} 回到默认的 en_us，
+     * 中文玩家会突然变英文（用户报的“偶尔自动切语言，尤其是死亡后”）。
+     * 现在语言存在 PlayerPersisted 里，Forge 搬运这个子标签，所以重生后仍然对。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void playerLanguageSurvivesRespawn(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-lang-a");
+
+        com.mcstudio.weaponspirit.util.WsText.rememberLanguage(player, "zh_cn");
+        check(com.mcstudio.weaponspirit.util.WsText.of(player) == com.mcstudio.weaponspirit.util.WsText.Lang.ZH,
+                "[LANG] 上报 zh_cn 之后应按中文解析");
+        check("zh_cn".equals(com.mcstudio.weaponspirit.util.WsText.storedCode(player)),
+                "[LANG] 语言码要写进 PlayerPersisted，实际 " +
+                        com.mcstudio.weaponspirit.util.WsText.storedCode(player));
+
+        // 模拟 Forge 的重生搬运：只有 PlayerPersisted 会过去
+        var reborn = net.minecraftforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "ws_lang_reborn"));
+        reborn.getPersistentData().put(com.mcstudio.weaponspirit.util.LifeHelper.PERSISTED,
+                player.getPersistentData().getCompound(com.mcstudio.weaponspirit.util.LifeHelper.PERSISTED).copy());
+
+        check(com.mcstudio.weaponspirit.util.WsText.of(reborn) == com.mcstudio.weaponspirit.util.WsText.Lang.ZH,
+                "[LANG] 重生后的玩家必须沿用死亡前的语言（新 ServerPlayer 的 getLanguage() 是 en_us）");
+
+        // 同一句话在重生后的玩家身上也必须是中文
+        String line = com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.Lang.ZH,
+                "dialogue.low.taunt.awaken.1");
+        check(line.contains("杂鱼") || line.contains("弱鸡"), "[LANG] 中文台词解析异常: " + line);
+
+        // 英文玩家不受影响
+        var english = net.minecraftforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "ws_lang_en"));
+        com.mcstudio.weaponspirit.util.WsText.rememberLanguage(english, "en_us");
+        check(com.mcstudio.weaponspirit.util.WsText.of(english) == com.mcstudio.weaponspirit.util.WsText.Lang.EN,
+                "[LANG] 上报 en_us 之后应按英文解析");
+
+        helper.succeed();
+    }
+
 }

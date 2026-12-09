@@ -134,6 +134,22 @@ public final class LifeNetwork {
                 })
                 .add();
 
+        // 客户端把自己的界面语言报给服务端：重生会换新的 ServerPlayer，getLanguage() 会变回默认值，
+        // 所以语言必须由客户端主动说、服务端自己存。
+        CHANNEL.messageBuilder(LangPacket.class, 22, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(LangPacket::encode)
+                .decoder(LangPacket::decode)
+                .consumerMainThread((msg, ctx) -> {
+                    ctx.get().enqueueWork(() -> {
+                        var player = ctx.get().getSender();
+                        if (player != null) {
+                            com.mcstudio.weaponspirit.util.WsText.rememberLanguage(player, msg.code());
+                        }
+                    });
+                    ctx.get().setPacketHandled(true);
+                })
+                .add();
+
         CHANNEL.messageBuilder(SwordWaveFx.class, 21, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SwordWaveFx::encode)
                 .decoder(SwordWaveFx::decode)
@@ -612,6 +628,21 @@ public final class LifeNetwork {
             if (target.level() == caster.level() && target.distanceTo(caster) <= 64.0D) {
                 CHANNEL.send(PacketDistributor.PLAYER.with(() -> target), packet);
             }
+        }
+    }
+
+    /** 客户端上报界面语言（进服 / 改语言后各发一次）。 */
+    public static void sendLanguage(String code) {
+        CHANNEL.sendToServer(new LangPacket(code));
+    }
+
+    public record LangPacket(String code) {
+        public static void encode(LangPacket packet, FriendlyByteBuf buffer) {
+            buffer.writeUtf(packet.code(), 16);
+        }
+
+        public static LangPacket decode(FriendlyByteBuf buffer) {
+            return new LangPacket(buffer.readUtf(16));
         }
     }
 

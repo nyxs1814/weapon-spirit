@@ -37,11 +37,49 @@ public final class WsText {
         return code.toLowerCase(Locale.ROOT).startsWith("zh") ? Lang.ZH : Lang.EN;
     }
 
+    /** 玩家语言偏好存在这里的 PlayerPersisted 里，死亡/重进都不会丢。 */
+    private static final String PREF_KEY = "ws_lang";
+
+    /**
+     * 玩家使用的语言。
+     *
+     * <p><b>不能用 {@code ServerPlayer#getLanguage()} 当唯一依据</b>：死亡重生会换一个新的
+     * {@link net.minecraft.server.level.ServerPlayer} 实例，它的 language 字段回到默认的
+     * {@code en_us}，中文玩家会在重生后被切成英文（用户报的“偶尔自动切语言，尤其是死亡后”）。</p>
+     *
+     * <p>所以以客户端主动上报并存进 PlayerPersisted 的值为准；只有从来没上报过（第一次进服）
+     * 才退回 {@code getLanguage()}，并立刻记下来。</p>
+     */
     public static Lang of(net.minecraft.world.entity.player.Player player) {
         if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            return ofCode(serverPlayer.getLanguage());
+            String stored = storedCode(player);
+            if (stored != null) {
+                return ofCode(stored);
+            }
+            String live = serverPlayer.getLanguage();
+            if (live != null && !live.isEmpty()) {
+                rememberLanguage(player, live);
+            }
+            return ofCode(live);
         }
         return current();
+    }
+
+    /** 客户端把语言码报上来（进服 / 改语言后），存进 PlayerPersisted。 */
+    public static void rememberLanguage(net.minecraft.world.entity.player.Player player, String code) {
+        if (player == null || code == null || code.isEmpty() || code.length() > 16) {
+            return;
+        }
+        LifeHelper.prefs(player).putString(PREF_KEY, code.toLowerCase(Locale.ROOT));
+    }
+
+    /** 已记住的语言码，没有则 null。 */
+    public static String storedCode(net.minecraft.world.entity.player.Player player) {
+        if (player == null) {
+            return null;
+        }
+        var bag = LifeHelper.prefs(player);
+        return bag.contains(PREF_KEY) ? bag.getString(PREF_KEY) : null;
     }
 
     /**

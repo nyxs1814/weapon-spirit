@@ -232,7 +232,7 @@ public final class LifeEvents {
                 if (!player.getInventory().add(saved)) {
                     player.drop(saved, false);
                 }
-                player.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.232.0"))
+                player.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(player), "ui.LifeEvents.232.0"))
                         .withStyle(ChatFormatting.GOLD), true);
                 return;
             }
@@ -264,7 +264,7 @@ public final class LifeEvents {
         if ("rapid".equals(key)) {
             boolean enabled = !pd.getBoolean("life_rapid_fire");
             pd.putBoolean("life_rapid_fire", enabled);
-            player.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.264.0") + (enabled ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.264.1") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.167.0")))
+            player.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(player), "ui.LifeEvents.264.0") + (enabled ? com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(player), "ui.LifeEvents.264.1") : com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(player), "ui.LifePanelScreen.167.0")))
                     .withStyle(ChatFormatting.AQUA), true);
         }
     }
@@ -676,7 +676,7 @@ public final class LifeEvents {
                 com.mcstudio.weaponspirit.evolution.Perk.ENDER_HUNTER, 1.0D);
         com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, weapon, com.mcstudio.weaponspirit.util.AdvancementGrants.END_HUNTER);
         player.sendSystemMessage(Component.literal("「" + weapon.getHoverName().getString()
-                        + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.676.0"))
+                        + com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(player), "ui.LifeEvents.676.0"))
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 
@@ -1591,7 +1591,7 @@ public final class LifeEvents {
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
                     target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
                     24, 0.4D, 0.4D, 0.4D, 0.3D);
-            shooter.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.1591.0")).withStyle(ChatFormatting.LIGHT_PURPLE), true);
+            shooter.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(shooter), "ui.LifeEvents.1591.0")).withStyle(ChatFormatting.LIGHT_PURPLE), true);
             com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(shooter, shooter.getMainHandItem(), com.mcstudio.weaponspirit.util.AdvancementGrants.PIERCE);
         });
     }
@@ -2101,7 +2101,7 @@ public final class LifeEvents {
             if (!player.getInventory().add(refund)) {
                 player.drop(refund, false);
             }
-            player.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.2101.0"))
+            player.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(player), "ui.LifeEvents.2101.0"))
                     .withStyle(ChatFormatting.DARK_PURPLE), true);
         }
     }
@@ -2190,7 +2190,7 @@ public final class LifeEvents {
                 && LifeHelper.isLifeWeapon(left) && left.getDamageValue() <= 0
                 && (right.is(ModItems.HUMANITY.get()) || right.is(ModItems.SOUL_ESSENCE.get()))
                 && event.getPlayer() instanceof ServerPlayer fullPlayer) {
-            fullPlayer.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.2190.0"))
+            fullPlayer.displayClientMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(fullPlayer), "ui.LifeEvents.2190.0"))
                     .withStyle(ChatFormatting.GRAY), true);
         }
         if (repairWithEssence || repairWithHumanity) {
@@ -2384,7 +2384,7 @@ public final class LifeEvents {
             boolean allowed = notOnCooldown(player, LifeDialogues.Cat.YANDERE_YIELD);
             forceSpeak(player, yandere, LifeDialogues.Cat.YANDERE_YIELD);
             if (allowed) {
-                actionBar(player, yandere, "「" + used.getHoverName().getString() + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.2384.1"),
+                actionBar(player, yandere, "「" + used.getHoverName().getString() + com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(player), "ui.LifeEvents.2384.1"),
                         ChatFormatting.GRAY);
             }
             com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, yandere, com.mcstudio.weaponspirit.util.AdvancementGrants.YANDERE_OUTRANKED);
@@ -2405,7 +2405,7 @@ public final class LifeEvents {
             return true;
         }
         forceSpeak(player, yandere, LifeDialogues.Cat.YANDERE_BLOCK);
-        actionBar(player, yandere, com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.2405.0") + used.getHoverName().getString() + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.2405.1")
+        actionBar(player, yandere, com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(player), "ui.LifeEvents.2405.0") + used.getHoverName().getString() + com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(player), "ui.LifeEvents.2405.1")
                 + force + "/" + (FORCE_LIMIT - 1) + "）", ChatFormatting.DARK_PURPLE);
         return true;
     }
@@ -2445,7 +2445,7 @@ public final class LifeEvents {
             player.drop(fragment, false);
         }
         player.displayClientMessage(Component.literal("「" + snapshot.getHoverName().getString()
-                        + com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.2445.0"))
+                        + com.mcstudio.weaponspirit.util.WsText.get(com.mcstudio.weaponspirit.util.WsText.of(player), "ui.LifeEvents.2445.0"))
                 .withStyle(ChatFormatting.DARK_PURPLE), true);
         if (yandere != null) {
             com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, yandere, com.mcstudio.weaponspirit.util.AdvancementGrants.YANDERE_BREAK);
