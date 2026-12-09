@@ -3154,4 +3154,87 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
+
+    /** 怠惰 · 近战：蓄满 30 秒后挥砍，要打出一道 5 倍射程的剑气（20 格外的怪也要被打到）。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void slothMeleeWaveHitsFarTargets(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-sloth-wave");
+        var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0.0F, 0.0F);
+        player.setYRot(0.0F);           // 朝 +Z
+        player.setXRot(0.0F);
+        player.getInventory().clearContent();
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.YANDERE);
+        LifeHelper.setOwner(sword, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(sword, 5_000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(sword,
+                com.mcstudio.weaponspirit.evolution.Perk.SIN_SLOTH, 1.0D);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+
+        var near = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 2);
+        var far = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 1, 22);
+        near.setNoAi(true);
+        far.setNoAi(true);
+        near.moveTo(player.getX(), player.getY(), player.getZ() + 1.5D, 0.0F, 0.0F);
+        far.moveTo(player.getX(), player.getY(), player.getZ() + 20.0D, 0.0F, 0.0F);
+        float farBefore = far.getHealth();
+
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        state.sinSlothSince = level.getGameTime() - 900L;   // 45 秒 → 半档
+        state.sinSlothStage = 1;
+
+        var event = new net.minecraftforge.event.entity.living.LivingHurtEvent(
+                near, player.damageSources().playerAttack(player), 4.0F);
+        com.mcstudio.weaponspirit.event.LifeEvents.onHurt(event);
+
+        check(state.sinSlothSince == 0L, "[SLOTH] 挥砍后蓄势必须被取走");
+        check(far.getHealth() < farBefore - 0.05F,
+                "[SLOTH] 5 倍射程的剑气应打到 20 格外的目标，血量 " + farBefore + " -> " + far.getHealth());
+        helper.succeed();
+    }
+
+    /** 怠惰 · 弓箭：拉弓松手那一步要消耗蓄势，并把这一箭标成 5 倍/10 倍爆炸。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void slothBowMarksScaledExplosion(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = isolatedPlayer(level, "ws-sloth-bow");
+        player.getInventory().clearContent();
+
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(bow, LifePersona.YANDERE);
+        LifeHelper.setOwner(bow, player.getUUID(), player.getName().getString());
+        LifeHelper.setKills(bow, 5_000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(bow,
+                com.mcstudio.weaponspirit.evolution.Perk.SIN_SLOTH, 1.0D);
+        player.getInventory().setItem(0, bow);
+        player.getInventory().selected = 0;
+
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        state.sinSlothSince = level.getGameTime() - 1_500L;  // 75 秒 → 满档
+        state.sinSlothStage = 2;
+
+        var event = new net.minecraftforge.event.entity.player.ArrowLooseEvent(player, bow, level, 20, true);
+        com.mcstudio.weaponspirit.event.LifeEvents.onArrowLoose(event);
+
+        check(state.sinSlothSince == 0L, "[SLOTH] 松手出箭后蓄势必须被取走");
+        var pd = player.getPersistentData();
+        check(pd.getInt("life_arrow_explosive_scale") == 10,
+                "[SLOTH] 满档应把这一箭标成 10 倍爆炸，实际 " + pd.getInt("life_arrow_explosive_scale"));
+        check(pd.getDouble("life_arrow_explosive") > 0.0D,
+                "[SLOTH] 没有爆炸箭词条也要让它炸");
+
+        // 第二次拉弓：蓄势已经被清，不该继续叠倍率
+        var second = new net.minecraftforge.event.entity.player.ArrowLooseEvent(player, bow, level, 20, true);
+        com.mcstudio.weaponspirit.event.LifeEvents.onArrowLoose(second);
+        check(pd.getInt("life_arrow_explosive_scale") == 1,
+                "[SLOTH] 蓄势用完后下一箭应恢复普通爆炸，实际 " + pd.getInt("life_arrow_explosive_scale"));
+        helper.succeed();
+    }
+
 }

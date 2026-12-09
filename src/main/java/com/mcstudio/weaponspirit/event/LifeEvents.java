@@ -912,8 +912,16 @@ public final class LifeEvents {
     private static void applyMeleeScaling(LivingHurtEvent event, ServerPlayer player, ItemStack weapon,
                                           boolean sweepAllowed) {
         double mult = meleeMultiplier(player, weapon, event.getEntity());
-        // 怠惰：蓄势加成已经吃到这一刀里了，立刻清零（下一次要重新握满）
-        com.mcstudio.weaponspirit.evolution.SevenSins.onSwing(player);
+        /*
+         * 怠惰：蓄势加成已经吃到这一刀里了，立刻取走并清零。
+         * 近战武器顺便把蓄势化成剑气（半档 5 倍 / 满档 10 倍大小与射程）；
+         * 弓箭不走这里 —— 弓是拉弓松手时触发放大爆炸箭。
+         */
+        int slothTier = com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player);
+        if (slothTier > 0 && !(weapon.getItem() instanceof BowItem)) {
+            com.mcstudio.weaponspirit.evolution.PerkEffects.sinSwordWave(player,
+                    slothTier == 2 ? 10.0D : 5.0D);
+        }
 
         float base = (float) (event.getAmount() * mult);
         double voidPct = PerkSet.multiplicative(weapon, Perk.VOID_EDGE);
@@ -1051,7 +1059,8 @@ public final class LifeEvents {
             if (arrow.getOwner() instanceof ServerPlayer shooter) {
                 ItemStack bow = shooterWeapon(shooter, arrow);
                 int stacks = Math.max(1, pd.getInt("life_arrow_explosive_radius"));
-                double radius = 2.0D + 0.6D * stacks;
+                int scale = Math.max(1, pd.getInt("life_arrow_explosive_scale"));
+                double radius = (2.0D + 0.6D * stacks) * scale;
                 float damage = explosiveDamageOf(arrow);
                 // explode 内部走 applySecondaryDamage：只结算伤害，不触发任何词条副作用（剥夺 AI 等）
                 com.mcstudio.weaponspirit.evolution.PerkEffects.explode(shooter, pos, damage, radius,
@@ -1426,6 +1435,18 @@ public final class LifeEvents {
         pd.putDouble("life_arrow_explosive", PerkSet.isEnabled(bow, Perk.EXPLOSIVE_ARROW)
                 ? Math.min(0.9D, PerkSet.total(bow, Perk.EXPLOSIVE_ARROW)) : 0.0D);
         pd.putInt("life_arrow_explosive_radius", PerkSet.stacks(bow, Perk.EXPLOSIVE_ARROW));
+        /*
+         * 怠惰 · 弓形态：**拉弓松手出箭**这一步消耗蓄势，把这一箭变成放大爆炸范围的爆炸箭
+         * （半档 5 倍 / 满档 10 倍半径）。近战那条路径不管弓。
+         */
+        int slothTier = com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player);
+        if (slothTier > 0) {
+            pd.putDouble("life_arrow_explosive",
+                    Math.max(pd.getDouble("life_arrow_explosive"), 0.6D));
+            pd.putInt("life_arrow_explosive_scale", slothTier == 2 ? 10 : 5);
+        } else {
+            pd.putInt("life_arrow_explosive_scale", 1);
+        }
         pd.putInt("life_arrow_pierce", PerkSet.stacks(bow, Perk.PIERCE));
         pd.putDouble("life_arrow_penetrate", Math.min(1.0D, PerkSet.total(bow, Perk.PENETRATE)));
         pd.putBoolean("life_arrow_crit",
@@ -1518,6 +1539,7 @@ public final class LifeEvents {
             if (explosive > 0.0D) {
                 arrow.getPersistentData().putDouble("life_arrow_explosive", explosive);
                 arrow.getPersistentData().putInt("life_arrow_explosive_radius", pd.getInt("life_arrow_explosive_radius"));
+                arrow.getPersistentData().putInt("life_arrow_explosive_scale", pd.getInt("life_arrow_explosive_scale"));
                 arrow.getPersistentData().putInt("life_arrow_explosive_scale", pd.getInt("life_arrow_explosive_scale"));
             }
             if (rapid > 0.0D || swift > 0.0D) {
