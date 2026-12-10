@@ -451,10 +451,8 @@ public final class PerkEffects {
 
     /** 杀戮光环：拿在手里自动攻击 / 自动放箭。 */
     public static void killAura(ServerPlayer player, ItemStack weapon) {
-        // 注意：必须先看“有没有这个词条”，否则 isEnabled 对不存在的词条返回 true，
-        // 会让每把器灵武器都自动攻击（表现为走路顿挫 + 不停空挥）。
-        if (!LifeHelper.isLifeWeapon(weapon)
-                || PerkSet.stacks(weapon, Perk.KILL_AURA) <= 0
+        // Guard this entry independently from the generic rapid-fire toggle.
+        if (!LifeHelper.isLifeWeapon(weapon) || PerkSet.stacks(weapon, Perk.KILL_AURA) <= 0
                 || !PerkSet.isEnabled(weapon, Perk.KILL_AURA)) {
             return;
         }
@@ -857,6 +855,29 @@ public final class PerkEffects {
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.SWEEP_ATTACK,
                     center.x, center.y + 0.5D, center.z,
                     Math.min(24, Math.round(4 * boom)), radius, 0.4D, radius, 0.0D);
+        }
+        // Deterministic positions, not Gaussian spread: expose the actual blast footprint.
+        int samples = Math.min(128, Math.max(32, (int) Math.ceil(radius * 5.0D)));
+        for (int i = 0; i < samples; i++) {
+            double angle = Math.PI * 2.0D * i / samples;
+            double x = Math.cos(angle), z = Math.sin(angle);
+            // Concentric shock fronts fill the footprint and a bright outer ring marks the radius.
+            for (double fraction : new double[]{0.35D, 0.7D, 1.0D}) {
+                double distance = radius * fraction;
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                        center.x + x * distance, center.y + 0.25D, center.z + z * distance,
+                        1, 0, 0, 0, 0);
+            }
+            if (i % 4 == 0) {
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
+                        center.x + x * radius * 0.7D, center.y + 0.4D,
+                        center.z + z * radius * 0.7D, 1, 0, 0, 0, 0);
+            }
+            // Damage uses an AABB: mark its square perimeter as well, including the corners.
+            double edgeX = x / Math.max(Math.abs(x), Math.abs(z)) * radius;
+            double edgeZ = z / Math.max(Math.abs(x), Math.abs(z)) * radius;
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                    center.x + edgeX, center.y + 0.35D, center.z + edgeZ, 1, 0, 0, 0, 0);
         }
         level.playSound(null, center.x, center.y, center.z,
                 net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,

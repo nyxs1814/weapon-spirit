@@ -1,25 +1,25 @@
 {
-  "name": "词条总览",
+  "name": "Perk Overview",
   "icon": "minecraft:knowledge_book",
   "category": "weapon_spirit:growth",
   "read_by_default": false,
   "sortnum": 2,
   "pages": [
     {
-      "type": "text",
-      "text": "$(l)近战专属$()（$(4)三叉戟没有横扫机制，不会刷到「横扫」$()）：$(br)$(li)$(6)破界$()：命中造成额外魔法伤害$(li)$(6)处决$()：对低血量目标增伤$(li)$(6)暴击精通$()：暴击几率$(li)$(6)疾风$()：攻击速度$(li)$(6)横扫精通$()：横扫伤害与范围$(li)$(6)剑气$()：挥砍时打出一道继承攻击力的范围剑气；$(l)挥空也会打出一根小剑气$()（颜色随性格、不破坏地形，叠层同时提升范围与比例）$(li)$(6)嗜血$()：击杀回血$(li)$(6)巨大化$()：攻击距离（$(l)近战专属$()，弓用不到）$(br2)$(l)狂热系$()：狂血回潮（缩短冷却）/ 狂怒增幅（提高强度）/ 嗜血本能（降低触发门槛）"
+      "type": "patchouli:text",
+      "text": "$(l)Melee$(): Void Edge, Execute, Critical Mastery, Haste, Sweep Mastery, Sword Wave, Bloodthirst, and Reach. Tridents cannot roll Sweep Mastery. Sword Wave also triggers on air swings. Frenzy perks: cooldown, power, and activation threshold."
     },
     {
-      "type": "text",
-      "text": "$(l)弓箭专属$()：$(br)$(li)$(6)虚空箭$()：箭矢附加魔法伤害$(li)$(6)贯穿$()：额外穿透$(li)$(6)疾射$()：箭矢初速$(li)$(6)神射$()：远距离增伤$(li)$(6)致命箭$()：几率双倍$(li)$(6)疾弦$()：拉弓速度$(li)$(6)重力无视 / 阻力无视$()：箭矢更直更远$(li)$(6)神速$()：初速更快、下坠更小$(li)$(6)爆炸箭（命中方块或生物都会炸）$()：箭矢落点爆炸，范围与继承比例可叠层（无友军伤害）$(li)$(6)肘击$()：$(l)拿弓近战$()时的额外击退（乘积叠加）"
+      "type": "patchouli:text",
+      "text": "$(l)Bows$(): Void Arrow, Pierce, Rapid, Marksman, Quick Draw, Low Gravity, No Drag, Swift, and Explosive Arrow. Critical Arrow can create an extra floating arrow. Elbow improves knockback when striking with a bow. $(br2)$(l)Ender Hunter$(): hidden perk earned by killing an Enderman with a bow melee strike; your arrows bypass its projectile evasion."
     },
     {
-      "type": "text",
-      "text": "$(l)通用$()：$(br)$(li)$(6)命运偏爱$()：下次多一个选项且数值更好，$(l)选完即消耗$()$(li)$(6)破防节奏$()：命中削减敌人无敌帧$(li)$(6)护主$()：手持时受到伤害降低$(li)$(6)格挡$()：受击固定减伤，0.2 秒冷却，完全挡下会响铁砧声$(li)$(6)坚韧$()：耐久耗尽时几率不碎$(li)$(6)巨人杀手$()：附加目标最大生命比例伤害$(li)$(6)饕宴$()：击杀回复饱食度与饱和度$(li)$(6)节能 / 回响$()：降低大招耐久消耗 / 缩短冷却（$(l)万杀解锁大招后才刷出$()）$(br2)$(l)乘积叠加$()：护主、无限制、破界、巨大化这类「按百分比算」的词条，重复选择按 $(6)1-(1-a)(1-b)…$() 计算 —— 50% 选两次是 75%，三次 87.5%，永远逼近 100% 但到不了，天然自带上限。"
+      "type": "patchouli:text",
+      "text": "$(l)General$(): Fate, Penetrate, Guard, Block, Toughness, Giant Slayer, and Feast. Ultimate Cost and Ultimate Cooldown enter the pool after ultimate unlock. Multiplicative effects combine as 1-(1-a)(1-b)...; Greed adjusts each eligible roll first."
     },
     {
-      "type": "text",
-      "text": "$(l)传说（史诗保底低概率）$()：$(br)$(li)$(6)摄魂夺魄$()：命中短暂清空敌人 AI（0.7–2 秒）$(li)$(6)无限制$()：被限伤时把部分伤害转为强制扣血$(li)$(6)杀戮光环$()：手持时自动攻击附近生物 / 自动发射锁头箭$(li)$(6)朗基努斯之枪$()：削减目标生命上限，归零即死$(br2)$(l)染血的朗基努斯之枪$()：达成「弑神者」后进化，连创造模式与免疫伤害的目标也能强行扣血$(br2)所有已获得词条都能在 $(6)H$() 面板里逐条开关。"
+      "type": "patchouli:text",
+      "text": "$(l)Exclusive legendary perks$(): Soul Snatch, Bypass Limit, Kill Aura, and Longinus. Bloodstained Longinus evolves after Godslayer. $(br2)$(l)Seven Sins$(): Envy, Gluttony, Greed, Lust, Wrath, Sloth, Pride. See $(l:weapon_spirit:growth/seven_sins)Seven Sins$(/l) for conditions, bonuses, and drawbacks. Perks can be toggled in the H panel."
     }
   ]
 }

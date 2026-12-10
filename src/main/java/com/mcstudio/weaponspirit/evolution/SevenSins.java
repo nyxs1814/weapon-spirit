@@ -148,6 +148,13 @@ public final class SevenSins {
         if (attribute == null) {
             return;
         }
+        // Only the current weapon may contribute a gluttony modifier.
+        java.util.UUID currentId = java.util.UUID.nameUUIDFromBytes(
+                (ATK_MODIFIER_ID + ":" + String.valueOf(LifeHelper.weaponIdOrNull(weapon))).getBytes());
+        for (var modifier : new ArrayList<>(attribute.getModifiers())) {
+            if (modifier.getName().equals("life_sin_gluttony") && !modifier.getId().equals(currentId))
+                attribute.removeModifier(modifier.getId());
+        }
         var existing = attribute.getModifier(java.util.UUID.nameUUIDFromBytes(
                 (ATK_MODIFIER_ID + ":" + String.valueOf(LifeHelper.weaponIdOrNull(weapon))).getBytes()));
         double bonus = gluttonyAttackBonus(weapon);
@@ -180,7 +187,7 @@ public final class SevenSins {
 
     /** 怠惰：蓄势时长换算成的额外伤害倍率（0 → 6.66）。 */
     public static double slothBonus(long heldTicks) {
-        double t = Math.min(1.0D, heldTicks / (double) SLOTH_FULL_CHARGE_TICKS);
+        double t = Math.max(0.0D, Math.min(1.0D, heldTicks / (double) SLOTH_FULL_CHARGE_TICKS));
         // 越握越强，后段更陡
         return SLOTH_MAX_BONUS * Math.pow(t, 1.35D);
     }
@@ -229,8 +236,11 @@ public final class SevenSins {
 
         // ---- 怠惰：蓄势计时（30 秒半档 / 60 秒满档，各打出一道剑气 + 提示）
         if (PerkSet.hasSin(held, Perk.SIN_SLOTH) && inHand) {
-            if (state.sinSlothSince <= 0L) {
+            var weaponId = LifeHelper.weaponId(held);
+            if (state.sinSlothSince <= 0L || !java.util.Objects.equals(state.sinSlothWeaponId, weaponId)) {
                 state.sinSlothSince = now;
+                state.sinSlothStage = 0;
+                state.sinSlothWeaponId = weaponId;
             }
             long heldTicks = now - state.sinSlothSince;
             int stage = heldTicks >= SLOTH_FULL_CHARGE_TICKS ? 2 : (heldTicks >= 600L ? 1 : 0);
@@ -254,6 +264,7 @@ public final class SevenSins {
         } else {
             state.sinSlothSince = 0L;
             state.sinSlothStage = 0;
+            state.sinSlothWeaponId = null;
         }
 
         // ---- 暴怒：狂热期间每秒烧自己 2% 最大生命（至少 1 点）

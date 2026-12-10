@@ -43,7 +43,7 @@ public final class LifePanel {
                     PerkSet.rarityOf(perk, PerkSet.total(weapon, perk)).ordinal()));
         }
         List<LifeNetwork.PanelData.OfferRow> offers = new ArrayList<>();
-        List<PerkSet.Instance> options = EvolutionManager.currentOptions(player);
+        List<PerkSet.Instance> options = EvolutionManager.currentOptions(player, weapon);
         for (PerkSet.Instance option : options) {
             offers.add(new LifeNetwork.PanelData.OfferRow(
                     EvolutionManager.PerkText.name(option),

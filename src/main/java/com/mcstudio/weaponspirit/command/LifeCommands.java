@@ -142,6 +142,11 @@ public final class LifeCommands {
             source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.141.0")));
             return 0;
         }
+        if (EvolutionManager.hasOffer(player)
+                && EvolutionManager.currentOptions(player, stack).isEmpty()) {
+            source.sendFailure(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.LifeCommands.149.0")));
+            return 0;
+        }
         if (EvolutionManager.hasOffer(player)) {
             EvolutionManager.sendMenu(player, stack);
         } else {

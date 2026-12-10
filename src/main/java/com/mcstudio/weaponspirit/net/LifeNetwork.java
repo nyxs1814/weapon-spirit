@@ -104,13 +104,15 @@ public final class LifeNetwork {
                         // 空挥：客户端打不到实体时才会发这个包（“剑气”词条靠它触发）
                         // 怠惰：挥空同样算一次出手；近战武器把蓄势化成十字剑气（弓箭走拉弓路径）
                         var swingWeapon = player.getMainHandItem();
-                        double slothBonus = com.mcstudio.weaponspirit.evolution.SevenSins.currentSlothBonus(player);
-                        int slothTier = com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player);
-                        if (slothTier > 0 && !(swingWeapon.getItem() instanceof net.minecraft.world.item.BowItem)) {
-                            com.mcstudio.weaponspirit.evolution.PerkEffects.sinSwordWave(player,
-                                    slothTier == 2 ? 10.0D : 5.0D, slothBonus);
+                        if (com.mcstudio.weaponspirit.util.LifeHelper.isLifeWeapon(swingWeapon)) {
+                            double slothBonus = com.mcstudio.weaponspirit.evolution.SevenSins.currentSlothBonus(player);
+                            int slothTier = com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player);
+                            if (slothTier > 0 && !(swingWeapon.getItem() instanceof net.minecraft.world.item.BowItem)) {
+                                com.mcstudio.weaponspirit.evolution.PerkEffects.sinSwordWave(player,
+                                        slothTier == 2 ? 10.0D : 5.0D, slothBonus);
+                            }
+                            com.mcstudio.weaponspirit.evolution.PerkEffects.airSwordWave(player);
                         }
-                        com.mcstudio.weaponspirit.evolution.PerkEffects.airSwordWave(player);
                         context.get().setPacketHandled(true);
                     }
                 })

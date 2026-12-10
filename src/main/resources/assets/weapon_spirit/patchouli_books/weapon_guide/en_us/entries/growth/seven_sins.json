@@ -1,0 +1,53 @@
+{
+  "name": "Seven Sins",
+  "icon": "minecraft:nether_star",
+  "category": "weapon_spirit:growth",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Seven Sins · Acquisition",
+      "text": "An awakened spirit weapon with at least 1,000 kills may roll a Sin during epic-guaranteed choices. All four personalities are eligible. Each Sin is unique per weapon and can be toggled in the H panel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Envy",
+      "text": "Compare maximum health. Against a stronger target, add true damage capped at 50% of its maximum health. Against a weaker target, reduce ordinary damage by up to 90%."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Gluttony",
+      "text": "Right-click the weapon slot with food on your cursor to feed it. Nutrition plus saturation accumulates; every 10 points grants 0.1 permanent base attack damage while held. After one day without food, it eats the most nutritious food in your inventory; if none is available, it bites for 50% of your maximum health."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Greed",
+      "text": "Common and rare rolls of ordinary perks stop working. Epic and legendary rolls of ordinary perks have doubled values. Exclusive legendary perks and Sins are exempt. Multiplicative perks adjust each roll before combining."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Lust",
+      "text": "Doubles growth speed. While not held in either hand, loses one kill every 10 seconds, down to zero."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wrath",
+      "text": "Guarantees critical hits and enhances critical damage. During frenzy, burns 2% of your maximum health each second, with a minimum of 1 true damage."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Sloth · Charge",
+      "text": "Disables Haste attack-speed bonuses. Hold in the main hand for up to 60 seconds. The next attack gains up to +666% damage: 7.66 times the uncharged value. Attacking consumes the charge; changing weapons restarts it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Sloth · Area attacks",
+      "text": "Half charge at 30 seconds and full charge at 60 seconds. Melee hits or air swings release an X-shaped wave with 5x / 10x reach and width. Releasing a bow produces an arrow with 5x / 10x blast range. Both inherit charge damage, spare allies, and do not destroy terrain."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Pride",
+      "text": "While held, blocks beneficial and harmful status effects and sourceless damage. Damage dealt and received is true damage, so ordinary armor does not mitigate incoming damage."
+    }
+  ]
+}

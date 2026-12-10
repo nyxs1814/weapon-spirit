@@ -287,7 +287,10 @@ public final class LifeEvents {
 
     @SubscribeEvent
     public static void onPlayerAttack(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
-        if (autoComboSwinging || !(event.getEntity() instanceof ServerPlayer player)) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (autoComboSwinging) {
             return;
         }
         LifeRuntime.of(player).lastManualAttackTick = player.level().getGameTime();
@@ -311,11 +314,21 @@ public final class LifeEvents {
         }
     }
 
+    public static void automateMeleeForTest(ServerPlayer player) {
+        automateMelee(player);
+    }
+
     private static void automateMelee(ServerPlayer player) {
         CompoundTag pd = player.getPersistentData();
         if (!pd.getBoolean("life_rapid_fire")) {
             return;
         }
+        // This toggle controls bow rapid fire only. Melee auto attacks belong exclusively to Kill Aura.
+        if (PerkSet.stacks(player.getMainHandItem(), Perk.KILL_AURA) <= 0
+                || !PerkSet.isEnabled(player.getMainHandItem(), Perk.KILL_AURA)) {
+            return;
+        }
+        if (!LifeHelper.isLifeWeapon(player.getMainHandItem())) return;
         long now = player.level().getGameTime();
         if (pd.getLong(PD_ATTACK_HOLD) < now) {
             return; // 没按住左键
@@ -917,10 +930,11 @@ public final class LifeEvents {
          * 近战武器顺便把蓄势化成剑气（半档 5 倍 / 满档 10 倍大小与射程）；
          * 弓箭不走这里 —— 弓是拉弓松手时触发放大爆炸箭。
          */
+        double slothBonus = com.mcstudio.weaponspirit.evolution.SevenSins.currentSlothBonus(player);
         int slothTier = com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player);
         if (slothTier > 0 && !(weapon.getItem() instanceof BowItem)) {
             com.mcstudio.weaponspirit.evolution.PerkEffects.sinSwordWave(player,
-                    slothTier == 2 ? 10.0D : 5.0D);
+                    slothTier == 2 ? 10.0D : 5.0D, slothBonus);
         }
 
         float base = (float) (event.getAmount() * mult);
@@ -1439,6 +1453,7 @@ public final class LifeEvents {
          * 怠惰 · 弓形态：**拉弓松手出箭**这一步消耗蓄势，把这一箭变成放大爆炸范围的爆炸箭
          * （半档 5 倍 / 满档 10 倍半径）。近战那条路径不管弓。
          */
+        double slothBonus = com.mcstudio.weaponspirit.evolution.SevenSins.currentSlothBonus(player);
         int slothTier = com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player);
         if (slothTier > 0) {
             pd.putDouble("life_arrow_explosive",
@@ -1447,6 +1462,8 @@ public final class LifeEvents {
         } else {
             pd.putInt("life_arrow_explosive_scale", 1);
         }
+        // Snapshot before consumeSloth clears the charge; also applies below the area-effect threshold.
+        pd.putDouble(PD_ARROW_MULT, pd.getDouble(PD_ARROW_MULT) * (1.0D + slothBonus));
         pd.putInt("life_arrow_pierce", PerkSet.stacks(bow, Perk.PIERCE));
         pd.putDouble("life_arrow_penetrate", Math.min(1.0D, PerkSet.total(bow, Perk.PENETRATE)));
         pd.putBoolean("life_arrow_crit",
@@ -1539,7 +1556,6 @@ public final class LifeEvents {
             if (explosive > 0.0D) {
                 arrow.getPersistentData().putDouble("life_arrow_explosive", explosive);
                 arrow.getPersistentData().putInt("life_arrow_explosive_radius", pd.getInt("life_arrow_explosive_radius"));
-                arrow.getPersistentData().putInt("life_arrow_explosive_scale", pd.getInt("life_arrow_explosive_scale"));
                 arrow.getPersistentData().putInt("life_arrow_explosive_scale", pd.getInt("life_arrow_explosive_scale"));
             }
             if (rapid > 0.0D || swift > 0.0D) {

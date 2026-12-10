@@ -266,6 +266,10 @@ public final class LifeClientSwordWave {
         if (t < 0.0F || t >= 1.0F) {
             return;
         }
+        if (wave.cross()) {
+            drawChargedCross(pose, cam, wave, t);
+            return;
+        }
         float ease = 1.0F - (1.0F - t) * (1.0F - t);
         Vec3 dir = wave.dir();
         Vec3 up = new Vec3(0.0D, 1.0D, 0.0D);
@@ -396,6 +400,55 @@ public final class LifeClientSwordWave {
             vertex(buffer, m, outer[i + 1], 0.5F, 0.66F, r, g, b, a1);
             vertex(buffer, m, inner[i + 1], 0.5F, 0.34F, r, g, b, a1);
         }
+    }
+
+    /** A cross in the plane perpendicular to travel, never an edge-on pair of arcs. */
+    private static void drawChargedCross(PoseStack pose, Vec3 camera, Wave wave, float t) {
+        Vec3 forward = wave.dir().normalize();
+        Vec3 right = forward.cross(new Vec3(0, 1, 0));
+        if (right.lengthSqr() < 1.0E-6D) right = new Vec3(1, 0, 0);
+        right = right.normalize();
+        Vec3 up = right.cross(forward).normalize();
+        // Same half-width / length ratio as the server sweep; visual traverses the full reach.
+        double extent = wave.length() * (2.2D / 9.0D);
+        double travel = Math.max(0.75D, wave.length() * t);
+        Vec3 center = wave.origin().add(forward.scale(travel)).subtract(camera);
+        float[] color = tint(wave.persona());
+        float alpha = Math.min(1.0F, t / 0.06F) * Math.min(1.0F, (1.0F - t) / 0.18F);
+        pose.pushPose();
+        pose.translate(center.x, center.y, center.z);
+        var matrix = pose.last().pose();
+        for (int sign : new int[]{-1, 1}) {
+            Vec3 axis = right.add(up.scale(sign)).normalize();
+            Vec3 across = right.subtract(up.scale(sign)).normalize();
+            // Soft outer glow and a narrow, bright core use the existing bundled glow texture.
+            for (int layer = 0; layer < 2; layer++) {
+                double width = Math.max(0.08D, extent * (layer == 0 ? 0.075D : 0.025D));
+                float opacity = alpha * (layer == 0 ? 0.48F : 1.0F);
+                float r = layer == 0 ? color[0] : 1.0F;
+                float g = layer == 0 ? color[1] : 0.96F;
+                float b = layer == 0 ? color[2] : 0.90F;
+                var buffer = com.mojang.blaze3d.vertex.Tesselator.getInstance().getBuilder();
+                final int segments = 16;
+                for (int i = 0; i < segments; i++) {
+                    double a = -1.0D + 2.0D * i / segments;
+                    double z = -1.0D + 2.0D * (i + 1) / segments;
+                    Vec3 first = axis.scale(extent * a);
+                    Vec3 last = axis.scale(extent * z);
+                    Vec3 w0 = across.scale(width * (0.15D + 0.85D * (1.0D - Math.abs(a))));
+                    Vec3 w1 = across.scale(width * (0.15D + 0.85D * (1.0D - Math.abs(z))));
+                    vertex(buffer, matrix, coords(first.subtract(w0)), .5F, .34F, r,g,b,opacity);
+                    vertex(buffer, matrix, coords(first.add(w0)), .5F, .66F, r,g,b,opacity);
+                    vertex(buffer, matrix, coords(last.add(w1)), .5F, .66F, r,g,b,opacity);
+                    vertex(buffer, matrix, coords(last.subtract(w1)), .5F, .34F, r,g,b,opacity);
+                }
+            }
+        }
+        pose.popPose();
+    }
+
+    private static float[] coords(Vec3 point) {
+        return new float[]{(float) point.x, (float) point.y, (float) point.z};
     }
 
     private static void vertex(com.mojang.blaze3d.vertex.BufferBuilder buffer, org.joml.Matrix4f m,

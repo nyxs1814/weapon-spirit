@@ -78,6 +78,7 @@ public final class PerkSet {
      * 七大罪自身与其它传说词条（朗基努斯、杀戮光环……）不享受翻倍。</p>
      */
     public static double total(ItemStack stack, Perk perk) {
+        if (!isEnabled(stack, perk)) return 0.0D;
         boolean greedy = perk != Perk.SIN_GREED && hasSin(stack, Perk.SIN_GREED);
         double sum = 0.0D;
         for (Instance instance : list(stack)) {
@@ -106,8 +107,9 @@ public final class PerkSet {
 
     /** 这把武器是否带着某一罪（不看数值，只看有没有）。 */
     public static boolean hasSin(ItemStack stack, Perk sin) {
+        if (!isEnabled(stack, sin)) return false;
         for (Instance instance : list(stack)) {
-            if (instance.perk() == sin) {
+            if (instance.perk() == sin && isEnabled(stack, sin)) {
                 return true;
             }
         }
@@ -132,10 +134,15 @@ public final class PerkSet {
      * 天然自带软上限，同时削弱了「重复选同一条词条」的收益。
      */
     public static double multiplicative(ItemStack stack, Perk perk) {
+        if (!isEnabled(stack, perk)) return 0.0D;
+        boolean greedy = hasSin(stack, Perk.SIN_GREED) && doubledByGreed(perk);
         double remain = 1.0D;
         for (Instance instance : list(stack)) {
             if (instance.perk() == perk) {
-                remain *= 1.0D - Mth.clamp(instance.value(), 0.0D, 0.99D);
+                if (greedy && (instance.rarity() == Perk.Rarity.COMMON
+                        || instance.rarity() == Perk.Rarity.RARE)) continue;
+                double value = instance.value() * (greedy ? 2.0D : 1.0D);
+                remain *= 1.0D - Mth.clamp(value, 0.0D, 0.99D);
             }
         }
         return 1.0D - remain;

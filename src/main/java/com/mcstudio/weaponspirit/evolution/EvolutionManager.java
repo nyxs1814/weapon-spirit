@@ -175,26 +175,43 @@ public final class EvolutionManager {
     // ------------------------------------------------------------------ 界面
 
     public static boolean hasOffer(ServerPlayer player) {
-        return OFFERS.containsKey(player.getUUID());
+        Offer offer = OFFERS.get(player.getUUID());
+        ItemStack held = player.getMainHandItem();
+        return offer != null && LifeHelper.weaponIdOrNull(held) != null
+                && offer.weaponId().equals(LifeHelper.weaponIdOrNull(held))
+                && findWeapon(player, offer.weaponId()) != null;
     }
 
-    /** 供面板读取：当前攒着的那次选择的选项。 */
-    public static List<PerkSet.Instance> currentOptions(ServerPlayer player) {
+    /** 供面板读取：仅当前主手武器拥有待选项时返回选项，避免快捷栏武器串台。 */
+    public static List<PerkSet.Instance> currentOptions(ServerPlayer player, ItemStack selectedWeapon) {
         Offer offer = OFFERS.get(player.getUUID());
-        return offer == null ? List.of() : offer.options();
+        if (offer == null || selectedWeapon == null || selectedWeapon.isEmpty()
+                || !offer.weaponId().equals(LifeHelper.weaponIdOrNull(selectedWeapon))) {
+            return List.of();
+        }
+        return offer.options();
+    }
+
+    public static List<PerkSet.Instance> currentOptions(ServerPlayer player) {
+        return currentOptions(player, player.getMainHandItem());
     }
 
     public static boolean currentOfferEpic(ServerPlayer player) {
         Offer offer = OFFERS.get(player.getUUID());
-        return offer != null && offer.epic();
+        ItemStack held = player.getMainHandItem();
+        return offer != null && LifeHelper.weaponIdOrNull(held) != null
+                && offer.weaponId().equals(LifeHelper.weaponIdOrNull(held)) && findWeapon(player, offer.weaponId()) != null
+                && offer.epic();
     }
 
     public static void sendMenu(ServerPlayer player, ItemStack weapon) {
         com.mcstudio.weaponspirit.util.WsText.setContext(player);
         Offer offer = OFFERS.get(player.getUUID());
-        if (offer == null) {
+        if (offer == null || !offer.weaponId().equals(LifeHelper.weaponIdOrNull(weapon))
+                || findWeapon(player, offer.weaponId()) == null) {
             return;
         }
+        if (!offer.weaponId().equals(LifeHelper.weaponIdOrNull(weapon))) return;
         String name = weapon.getHoverName().getString();
         int rerolls = PerkSet.getInt(weapon, PerkSet.TAG_REROLLS);
         // 聊天框只发一句符合性格的提示，具体选择在面板（H）里点
@@ -230,7 +247,7 @@ public final class EvolutionManager {
     public static boolean reroll(ServerPlayer player) {
         com.mcstudio.weaponspirit.util.WsText.setContext(player);
         Offer offer = OFFERS.get(player.getUUID());
-        if (offer == null) {
+        if (offer == null || !offer.weaponId().equals(LifeHelper.weaponIdOrNull(player.getMainHandItem()))) {
             return false;
         }
         ItemStack weapon = findWeapon(player, offer.weaponId());
@@ -238,6 +255,7 @@ public final class EvolutionManager {
             OFFERS.remove(player.getUUID());
             return false;
         }
+        if (!offer.weaponId().equals(LifeHelper.weaponIdOrNull(player.getMainHandItem()))) return false;
         int bank = PerkSet.getInt(weapon, PerkSet.TAG_REROLLS);
         if (bank <= 0) {
             player.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.211.0")).withStyle(ChatFormatting.RED));
@@ -262,6 +280,7 @@ public final class EvolutionManager {
             player.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.228.0")).withStyle(ChatFormatting.RED));
             return false;
         }
+        if (!offer.weaponId().equals(LifeHelper.weaponIdOrNull(player.getMainHandItem()))) return false;
         if (index < 1 || index > offer.options().size()) {
             player.sendSystemMessage(Component.literal(com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.232.0")).withStyle(ChatFormatting.RED));
             return false;
@@ -326,6 +345,7 @@ public final class EvolutionManager {
     }
 
     public static ItemStack findWeapon(ServerPlayer player, UUID weaponId) {
+        if (weaponId == null) return null;
         for (ItemStack stack : player.getInventory().items) {
             if (weaponId.equals(LifeHelper.weaponIdOrNull(stack)) && LifeHelper.isLifeWeapon(stack)) {
                 return stack;

@@ -870,6 +870,60 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void panelOffersStayBoundToWeapon(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "offer-owner");
+        var first = new ItemStack(Items.IRON_SWORD);
+        var second = new ItemStack(Items.DIAMOND_SWORD);
+        for (var weapon : new ItemStack[]{first, second}) {
+            weapon.enchant(ModEnchantments.LIFE.get(), 2);
+            LifeHelper.awaken(weapon, LifePersona.COLD);
+            LifeHelper.setOwner(weapon, player.getUUID(), player.getName().getString());
+            LifeHelper.setKills(weapon, 3000);
+            com.mcstudio.weaponspirit.evolution.PerkSet.setInt(weapon,
+                    com.mcstudio.weaponspirit.evolution.PerkSet.TAG_TOKENS, 1);
+        }
+        player.getInventory().setItem(0, first);
+        player.getInventory().setItem(1, second);
+        player.getInventory().selected = 0;
+        com.mcstudio.weaponspirit.evolution.EvolutionManager.tryOffer(player, first);
+        check(!com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player, first).isEmpty(),
+                "Active weapon should see its offer");
+        check(com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player, second).isEmpty(),
+                "Other hotbar weapon must not see the offer");
+        player.getInventory().selected = 1;
+        check(com.mcstudio.weaponspirit.evolution.EvolutionManager.currentOptions(player).isEmpty(),
+                "Panel read must follow selected main-hand weapon");
+        check(!com.mcstudio.weaponspirit.evolution.EvolutionManager.pick(player, 1),
+                "Picking must be rejected while another weapon is selected");
+        player.getInventory().selected = 0;
+        check(com.mcstudio.weaponspirit.evolution.EvolutionManager.pick(player, 1),
+                "Original weapon can claim its own offer");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void genericRapidToggleDoesNotAttackWithoutKillAura(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "rapid-no-aura");
+        var sword = new ItemStack(Items.IRON_SWORD);
+        sword.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(sword, LifePersona.COLD);
+        LifeHelper.setKills(sword, 10_000);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().selected = 0;
+        player.getPersistentData().putBoolean("life_rapid_fire", true);
+        player.getPersistentData().putLong(com.mcstudio.weaponspirit.util.LifeHelper.PD_ATTACK_HOLD,
+                helper.getLevel().getGameTime() + 100L);
+        var target = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 3, 1, 3);
+        target.setNoAi(true);
+        target.moveTo(player.getX(), player.getY(), player.getZ() + 2.0D, 0.0F, 0.0F);
+        float before = target.getHealth();
+        for (int i=0;i<4;i++) com.mcstudio.weaponspirit.event.LifeEvents.automateMeleeForTest(player);
+        check(Math.abs(target.getHealth()-before)<0.001F,
+                "Rapid toggle alone must not automate melee without Kill Aura");
+        helper.succeed();
+    }
+
     /** 铁砧：残片 + 灵魂精粹（按数量）/ 残片 + 人性（直接修满）都必须产出武器。 */
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void anvilRestoresFragmentWithEssenceAndHumanity(GameTestHelper helper) {
@@ -3182,6 +3236,12 @@ public final class LifeGameTests {
         far.setNoAi(true);
         near.moveTo(player.getX(), player.getY(), player.getZ() + 1.5D, 0.0F, 0.0F);
         far.moveTo(player.getX(), player.getY(), player.getZ() + 20.0D, 0.0F, 0.0F);
+        far.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(10000.0D);
+        far.setHealth(far.getMaxHealth());
+        float baselineWaveHealth = far.getHealth();
+        com.mcstudio.weaponspirit.evolution.PerkEffects.sinSwordWave(player, 5.0D, 0.0D);
+        float baselineWaveDamage = baselineWaveHealth - far.getHealth();
+        far.setHealth(far.getMaxHealth());
         float farBefore = far.getHealth();
 
         var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
@@ -3193,6 +3253,9 @@ public final class LifeGameTests {
         com.mcstudio.weaponspirit.event.LifeEvents.onHurt(event);
 
         check(state.sinSlothSince == 0L, "[SLOTH] 挥砍后蓄势必须被取走");
+        check(baselineWaveDamage > 0.0F && farBefore - far.getHealth() > baselineWaveDamage * 4.0F,
+                "[SLOTH] Melee entry must pass 45-second charge to wave: baseline="
+                        + baselineWaveDamage + " charged=" + (farBefore - far.getHealth()));
         check(far.getHealth() < farBefore - 0.05F,
                 "[SLOTH] 5 倍射程的剑气应打到 20 格外的目标，血量 " + farBefore + " -> " + far.getHealth());
         helper.succeed();
@@ -3216,6 +3279,8 @@ public final class LifeGameTests {
         player.getInventory().selected = 0;
 
         var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        double unchargedMultiplier = LifeGrowth.damageMultiplier(
+                LifeHelper.points(bow), LifeHelper.level(bow), LifeHelper.personaOrCold(bow).isYandere());
         state.sinSlothSince = level.getGameTime() - 1_500L;  // 75 秒 → 满档
         state.sinSlothStage = 2;
 
@@ -3228,9 +3293,36 @@ public final class LifeGameTests {
                 "[SLOTH] 满档应把这一箭标成 10 倍爆炸，实际 " + pd.getInt("life_arrow_explosive_scale"));
         check(pd.getDouble("life_arrow_explosive") > 0.0D,
                 "[SLOTH] 没有爆炸箭词条也要让它炸");
-        check(pd.getDouble(com.mcstudio.weaponspirit.util.LifeHelper.PD_ARROW_MULT) > 3.0D,
-                "[SLOTH] 满档蓄势的伤害加成必须进到箭的倍率里（应远大于 3），实际 "
-                        + pd.getDouble(com.mcstudio.weaponspirit.util.LifeHelper.PD_ARROW_MULT));
+        double chargedMultiplier = pd.getDouble(com.mcstudio.weaponspirit.util.LifeHelper.PD_ARROW_MULT);
+        check(Math.abs(chargedMultiplier / unchargedMultiplier - 7.66D) < 0.0001D,
+                "[SLOTH] Full charge must multiply growth by 7.66: baseline="
+                        + unchargedMultiplier + " charged=" + chargedMultiplier);
+
+        var chargedArrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
+        chargedArrow.setBaseDamage(5.0D);
+        com.mcstudio.weaponspirit.event.LifeEvents.onArrowJoin(
+                new net.minecraftforge.event.entity.EntityJoinLevelEvent(chargedArrow, level));
+        check(Math.abs(chargedArrow.getPersistentData().getDouble(LifeHelper.TAG_ARROW_MULT)
+                        / unchargedMultiplier - 7.66D) < 0.0001D,
+                "[SLOTH] Spawned arrow must retain full charge snapshot");
+        var blastTarget = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 3, 1, 3);
+        blastTarget.setNoAi(true);
+        blastTarget.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100000.0D);
+        blastTarget.setHealth(blastTarget.getMaxHealth());
+        float blastHealth = blastTarget.getHealth();
+        var blastPos = blastTarget.position();
+        com.mcstudio.weaponspirit.event.LifeEvents.onArrowLanded(chargedArrow, blastPos);
+        float chargedBlastDamage = blastHealth - blastTarget.getHealth();
+        blastTarget.setHealth(100000.0F);
+        var baselineArrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
+        baselineArrow.setBaseDamage(5.0D);
+        baselineArrow.getPersistentData().putDouble(LifeHelper.TAG_ARROW_MULT, unchargedMultiplier);
+        baselineArrow.getPersistentData().putDouble("life_arrow_explosive", 0.6D);
+        com.mcstudio.weaponspirit.event.LifeEvents.onArrowLanded(baselineArrow, blastPos);
+        float baselineBlastDamage = blastHealth - blastTarget.getHealth();
+        check(baselineBlastDamage > 0.0F && chargedBlastDamage > baselineBlastDamage * 7.0F,
+                "[SLOTH] Release -> spawn -> explosion must inherit charge: baseline="
+                        + baselineBlastDamage + " charged=" + chargedBlastDamage);
 
         // 第二次拉弓：蓄势已经被清，不该继续叠倍率
         var second = new net.minecraftforge.event.entity.player.ArrowLooseEvent(player, bow, level, 20, true);
@@ -3326,4 +3418,61 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void frameworkGreedAndDisabledPerks(GameTestHelper helper) {
+        var weapon = new ItemStack(Items.DIAMOND_SWORD);
+        var perks = com.mcstudio.weaponspirit.evolution.Perk.SIN_GREED;
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(weapon, perks, 1.0D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.GUARD, 0.05D);
+        check(com.mcstudio.weaponspirit.evolution.PerkSet.multiplicative(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.GUARD) == 0.0D, "Greed must suppress common multiplicative perks");
+        com.mcstudio.weaponspirit.evolution.PerkSet.set(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.GUARD, 0.17D);
+        check(Math.abs(com.mcstudio.weaponspirit.evolution.PerkSet.multiplicative(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.GUARD) - 0.34D) < 0.00001D,
+                "Greed must double epic multiplicative rolls");
+        com.mcstudio.weaponspirit.evolution.PerkSet.toggle(weapon, perks);
+        check(!com.mcstudio.weaponspirit.evolution.PerkSet.hasSin(weapon, perks), "Disabled sin must stop working");
+        check(Math.abs(com.mcstudio.weaponspirit.evolution.PerkSet.multiplicative(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.GUARD) - 0.17D) < 0.00001D,
+                "Disabling Greed must restore original value");
+        com.mcstudio.weaponspirit.evolution.PerkSet.toggle(weapon, com.mcstudio.weaponspirit.evolution.Perk.GUARD);
+        check(com.mcstudio.weaponspirit.evolution.PerkSet.total(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.GUARD) == 0.0D, "Disabled totals must be zero");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void frameworkWeaponSwitchResetsSinState(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "ws-switch-sins");
+        var a = new ItemStack(Items.DIAMOND_SWORD);
+        var b = new ItemStack(Items.IRON_SWORD);
+        for (var weapon : new ItemStack[]{a,b}) {
+            weapon.enchant(ModEnchantments.LIFE.get(), 2);
+            LifeHelper.awaken(weapon, LifePersona.COLD);
+            LifeHelper.weaponId(weapon);
+            com.mcstudio.weaponspirit.evolution.PerkSet.set(weapon,
+                    com.mcstudio.weaponspirit.evolution.Perk.SIN_GLUTTONY, 1.0D);
+            com.mcstudio.weaponspirit.evolution.PerkSet.set(weapon,
+                    com.mcstudio.weaponspirit.evolution.Perk.SIN_SLOTH, 1.0D);
+            weapon.getOrCreateTag().putInt(com.mcstudio.weaponspirit.evolution.SevenSins.TAG_FED_POINTS, 100);
+        }
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, a);
+        com.mcstudio.weaponspirit.evolution.SevenSins.tick(player, a, true);
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        state.sinSlothSince = helper.getLevel().getGameTime() - 1200L;
+        state.sinSlothStage = 2;
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, b);
+        com.mcstudio.weaponspirit.evolution.SevenSins.tick(player, b, true);
+        check(state.sinSlothStage == 0 && state.sinSlothSince == helper.getLevel().getGameTime(),
+                "Switching between Sloth weapons must restart charge");
+        long count = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
+                .getModifiers().stream().filter(m -> m.getName().equals("life_sin_gluttony")).count();
+        check(count == 1L, "Gluttony weapon switching must not stack old modifiers: " + count);
+        check(Double.isFinite(com.mcstudio.weaponspirit.evolution.SevenSins.slothBonus(-20L)),
+                "Negative elapsed charge must not produce NaN damage");
+        helper.succeed();
+    }
 }

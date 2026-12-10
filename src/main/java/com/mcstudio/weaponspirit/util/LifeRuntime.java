@@ -53,6 +53,7 @@ public final class LifeRuntime {
         public long sinWrathNextBurn;
         /** 怠惰：开始蓄势的游戏刻（0 = 没在蓄势）。 */
         public long sinSlothSince;
+        public UUID sinSlothWeaponId;
         /** 怠惰：已经提示过哪一档（0 = 未满 30 秒，1 = 30 秒，2 = 60 秒满档）。 */
         public int sinSlothStage;
         /** 大招蓄力：结束刻与目标武器 id（0 表示没在蓄力）。 */
