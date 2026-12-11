@@ -88,7 +88,16 @@ public enum Perk {
     /** 怠惰：不吃攻速加成，改为握持蓄势，最高 +666% 下一击伤害。 */
     SIN_SLOTH("sin_sloth", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
     /** 傲慢：免疫所有 buff 与无来源伤害，造成/承受的伤害都是真实伤害。 */
-    SIN_PRIDE("sin_pride", Pool.BOTH, 1.0D, 1.0D, true, 0.03D);
+    SIN_PRIDE("sin_pride", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+
+    // Seven virtues: unique, legendary, unlocked by personality after 1,000 kills.
+    VIRTUE_CHASTITY("virtue_chastity", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    VIRTUE_TEMPERANCE("virtue_temperance", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    VIRTUE_CHARITY("virtue_charity", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    VIRTUE_DILIGENCE("virtue_diligence", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    VIRTUE_KINDNESS("virtue_kindness", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    VIRTUE_PATIENCE("virtue_patience", Pool.BOTH, 1.0D, 1.0D, true, 0.03D),
+    VIRTUE_HUMILITY("virtue_humility", Pool.BOTH, 1.0D, 1.0D, true, 0.03D);
 
     public enum Pool {
         MELEE, BOW, BOTH
@@ -171,6 +180,12 @@ public enum Perk {
     public static java.util.List<Perk> sins() {
         return java.util.List.of(SIN_ENVY, SIN_GLUTTONY, SIN_GREED, SIN_LUST,
                 SIN_WRATH, SIN_SLOTH, SIN_PRIDE);
+    }
+
+    public boolean virtue() { return id.startsWith("virtue_"); }
+
+    public static java.util.List<Perk> virtues() {
+        return java.util.List.of(VIRTUE_CHASTITY, VIRTUE_TEMPERANCE, VIRTUE_CHARITY, VIRTUE_DILIGENCE, VIRTUE_KINDNESS, VIRTUE_PATIENCE, VIRTUE_HUMILITY);
     }
 
     public static Perk byId(String id) {

@@ -38,6 +38,9 @@ public final class ModItems {
             ITEMS.register("soul_essence", () -> new com.mcstudio.weaponspirit.item.SoulEssenceItem(
                     new Item.Properties().food(com.mcstudio.weaponspirit.item.SoulEssenceItem.food())));
 
+    public static final RegistryObject<Item> STRONG_WILL = ITEMS.register("strong_will", () -> new com.mcstudio.weaponspirit.item.PerkChoiceItem(false));
+    public static final RegistryObject<Item> DIVINE_FRAGMENT = ITEMS.register("divine_fragment", () -> new com.mcstudio.weaponspirit.item.PerkChoiceItem(true));
+
     /** 本模组专属创造物品栏（图鉴书走帕秋莉自己的位置，不在这里）。 */
     public static final RegistryObject<CreativeModeTab> TAB =
             TABS.register("main", () -> CreativeModeTab.builder()
@@ -47,6 +50,8 @@ public final class ModItems {
                         // 创造栏里的残片要有来源 NBT，否则铁砧还原会返回 null（创造模式修不了残片）
                         output.accept(sampleFragment());
                         output.accept(SOUL_ESSENCE.get());
+                        output.accept(STRONG_WILL.get());
+                        output.accept(DIVINE_FRAGMENT.get());
                         output.accept(lifeBook(1));
                         output.accept(lifeBook(2));
                     })

@@ -99,6 +99,8 @@ public final class LifeEvents {
     /** 处理自己触发的二次伤害（虚空 / 横扫）时，别把加成再算一遍。 */
     private static boolean applyingSecondary = false;
 
+    public static boolean applyingSecondaryDamage() { return applyingSecondary; }
+
     private LifeEvents() {
     }
 
@@ -131,6 +133,7 @@ public final class LifeEvents {
         com.mcstudio.weaponspirit.evolution.SevenSins.tick(player, player.getMainHandItem(),
                 LifeHelper.isLifeWeapon(player.getMainHandItem())
                         || LifeHelper.isLifeWeapon(player.getOffhandItem()));
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.tick(player);
 
         if (player.level().isClientSide || player.tickCount % 20 != 0) {
             return;
@@ -224,6 +227,14 @@ public final class LifeEvents {
         state.pendingBreakId = null;
         state.pendingBreakStack = ItemStack.EMPTY;
         if (snapshot.isEmpty() || containsWeaponId(player, id)) {
+            return;
+        }
+        // 勤奋：直接取消所有耐久耗尽结果并恢复原耐久。
+        if (com.mcstudio.weaponspirit.evolution.SevenVirtues.active(snapshot,
+                Perk.VIRTUE_DILIGENCE)) {
+            ItemStack saved = snapshot.copy();
+            saved.setDamageValue(Math.max(0, saved.getMaxDamage() - 1));
+            if (!player.getInventory().add(saved)) player.drop(saved, false);
             return;
         }
         // 「坚韧」：耐久耗尽时按概率不碎（等效 +耐久），把武器救回来
@@ -323,11 +334,6 @@ public final class LifeEvents {
         if (!pd.getBoolean("life_rapid_fire")) {
             return;
         }
-        // This toggle controls bow rapid fire only. Melee auto attacks belong exclusively to Kill Aura.
-        if (PerkSet.stacks(player.getMainHandItem(), Perk.KILL_AURA) <= 0
-                || !PerkSet.isEnabled(player.getMainHandItem(), Perk.KILL_AURA)) {
-            return;
-        }
         if (!LifeHelper.isLifeWeapon(player.getMainHandItem())) return;
         long now = player.level().getGameTime();
         if (pd.getLong(PD_ATTACK_HOLD) < now) {
@@ -377,6 +383,21 @@ public final class LifeEvents {
         // 再多挥一次会变成双份挥击音，重置攻击条会和客户端冷却打架。
     }
 
+    public static boolean isMeleeTargetEligible(ServerPlayer player, LivingEntity entity) {
+        if (player == entity || !entity.isAlive() || !entity.isAttackable() || entity.isSpectator()
+                || entity instanceof net.minecraft.world.entity.decoration.ArmorStand
+                || com.mcstudio.weaponspirit.evolution.PerkEffects.isFriendly(player, entity)) {
+            return false;
+        }
+        // Never auto-swing at owned animals: owners may be offline, so resolving a teammate's
+        // UUID through the live player list or profile cache is not reliable enough for safety.
+        if (entity instanceof net.minecraft.world.entity.OwnableEntity ownable
+                && ownable.getOwnerUUID() != null) {
+            return false;
+        }
+        return true;
+    }
+
     /** 前方最近的可攻击目标（近似原版挥击范围 + 视角锥）。 */
     private static LivingEntity pickMeleeTarget(ServerPlayer player) {
         double reach = Math.max(3.0D, player.getEntityReach()) + 0.6D;
@@ -386,8 +407,7 @@ public final class LifeEvents {
         double bestScore = Double.NEGATIVE_INFINITY;
         for (LivingEntity candidate : player.level().getEntitiesOfClass(LivingEntity.class,
                 player.getBoundingBox().inflate(reach + 1.0D),
-                e -> e.isAlive() && e.isAttackable() && !e.isSpectator() && !e.isAlliedTo(player)
-                        && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand))) {
+                e -> isMeleeTargetEligible(player, e))) {
             Vec3 to = candidate.position().add(0.0D, candidate.getBbHeight() * 0.5D, 0.0D).subtract(eye);
             double distance = to.length();
             if (distance > reach || distance < 0.05D) {
@@ -617,7 +637,8 @@ public final class LifeEvents {
 
     private static void tickDurability(ServerPlayer player, ItemStack stack, long now, CompoundTag pd) {
         LifeRuntime.State state = LifeRuntime.of(player);
-        if (!stack.isDamageableItem()) {
+        if (!stack.isDamageableItem()
+                || com.mcstudio.weaponspirit.evolution.SevenVirtues.active(stack, Perk.VIRTUE_DILIGENCE)) {
             state.repairTicks = 0;
             return;
         }
@@ -735,6 +756,7 @@ public final class LifeEvents {
             LifeHelper.setOwner(weapon, player.getUUID(), player.getName().getString());
         }
 
+        com.mcstudio.weaponspirit.evolution.ChoiceDrops.onSpiritKill(player, victim);
         LifeRuntime.State state = LifeRuntime.of(player);
         long now = player.level().getGameTime();
         UUID weaponId = LifeHelper.weaponId(weapon);
@@ -874,11 +896,18 @@ public final class LifeEvents {
             return;
         }
         if (direct instanceof AbstractArrow arrow) {
+            if (arrow.getPersistentData().getBoolean("ws_kill_aura_arrow")
+                    && event.getEntity().getUUID().equals(
+                    arrow.getPersistentData().getUUID("ws_kill_aura_owner"))) {
+                event.setCanceled(true);
+                return;
+            }
             applyArrowPerks(event, arrow, now);
             return;
         }
 
-        if (!(event.getSource().getEntity() instanceof ServerPlayer player) || event.getEntity() == player) {
+        if (!(event.getSource().getEntity() instanceof ServerPlayer player) || event.getEntity() == player
+                || isEndCrystalExplosion(event.getSource())) {
             return;
         }
         ItemStack weapon = player.getMainHandItem();
@@ -922,9 +951,32 @@ public final class LifeEvents {
      * 抽出来给「投掷三叉戟」复用：三叉戟是近战武器，扔出去也该吃近战加成，
      * 但它走的是弹射物路径，之前只能吃到弓箭词条（用户报的问题）。
      */
+    public static void applyVirtueDamage(LivingHurtEvent event, ServerPlayer player, ItemStack weapon) {
+        if (!LifeHelper.isLifeWeapon(weapon) || !LifeHelper.isAwakened(weapon)) return;
+        double multiplier = com.mcstudio.weaponspirit.evolution.SevenVirtues.humilityMultiplier(weapon);
+        LifeRuntime.State state = LifeRuntime.of(player);
+        if (com.mcstudio.weaponspirit.evolution.SevenVirtues.active(weapon, Perk.VIRTUE_CHASTITY)
+                && java.util.Objects.equals(state.virtueHeldId, LifeHelper.weaponIdOrNull(weapon)))
+            multiplier *= com.mcstudio.weaponspirit.evolution.SevenVirtues.chastityMultiplier(
+                    player.level().getGameTime() - state.virtueHeldSince);
+        if (com.mcstudio.weaponspirit.evolution.SevenVirtues.active(weapon, Perk.VIRTUE_PATIENCE)) {
+            int hits = com.mcstudio.weaponspirit.evolution.SevenVirtues.nextPatienceHit(
+                    player, weapon, event.getEntity());
+            if (hits == 1) {
+                state.virtuePatienceFirstHitTargets.add(event.getEntity().getUUID());
+                event.setAmount((float) (event.getAmount() * multiplier));
+                return;
+            }
+            multiplier *= com.mcstudio.weaponspirit.evolution.SevenVirtues.patienceMultiplier(hits);
+        }
+        event.setAmount((float) (event.getAmount() * multiplier));
+    }
+
     private static void applyMeleeScaling(LivingHurtEvent event, ServerPlayer player, ItemStack weapon,
                                           boolean sweepAllowed) {
         double mult = meleeMultiplier(player, weapon, event.getEntity());
+        // Virtue damage modifiers are applied once in PerkEffects' final damage phase,
+        // shared with every player-originated damage source.
         /*
          * 怠惰：蓄势加成已经吃到这一刀里了，立刻取走并清零。
          * 近战武器顺便把蓄势化成剑气（半档 5 倍 / 满档 10 倍大小与射程）；
@@ -1003,7 +1055,20 @@ public final class LifeEvents {
      */
     @SubscribeEvent
     public static void onProjectileImpact(net.minecraftforge.event.entity.ProjectileImpactEvent event) {
-        if (!(event.getProjectile() instanceof AbstractArrow arrow) || arrow.level().isClientSide) {
+        if (!(event.getProjectile() instanceof AbstractArrow arrow)) return;
+        if (arrow.getPersistentData().getBoolean("ws_kill_aura_arrow")) {
+            LifeEnchant.LOGGER.info("[KILL_AURA_TRACE][SERVER][IMPACT] tick={} id={} pos={} motion={} result={} target={} hit={} owner={} removed={}",
+                    arrow.level().getGameTime(), arrow.getUUID(), arrow.position(), arrow.getDeltaMovement(),
+                    event.getRayTraceResult().getType(),
+                    event.getRayTraceResult() instanceof net.minecraft.world.phys.EntityHitResult h ? h.getEntity().getUUID() : "none",
+                    event.getRayTraceResult().getLocation(), arrow.getOwner() == null ? "null" : arrow.getOwner().getUUID(),
+                    arrow.isRemoved());
+            com.mcstudio.weaponspirit.dev.LifeProbe.log("KILL_AURA", "SERVER IMPACT tick=%d id=%s pos=%s motion=%s target=%s hit=%s owner=%s removed=%s",
+                    arrow.level().getGameTime(), arrow.getUUID(), arrow.position(), arrow.getDeltaMovement(),
+                    event.getRayTraceResult() instanceof net.minecraft.world.phys.EntityHitResult h ? h.getEntity().getUUID() : "none",
+                    event.getRayTraceResult().getLocation(), arrow.getOwner() == null ? "null" : arrow.getOwner().getUUID(), arrow.isRemoved());
+        }
+        if (arrow.level().isClientSide) {
             return;
         }
         // 先处理「落点类」效果：方块命中与实体命中都算落点
@@ -1195,8 +1260,7 @@ public final class LifeEvents {
 
     /** 近战倍率（成长 / 处决 / 暴击），投掷三叉戟与近战共用。 */
     private static double meleeMultiplier(ServerPlayer player, ItemStack weapon, LivingEntity target) {
-        double mult = LifeGrowth.damageMultiplier(LifeHelper.points(weapon), LifeHelper.level(weapon),
-                LifeHelper.personaOrCold(weapon).isYandere());
+        double mult = com.mcstudio.weaponspirit.evolution.SevenVirtues.growthMultiplier(weapon);
         double execute = Math.min(3.0D, PerkSet.total(weapon, Perk.EXECUTE));
         if (execute > 0.0D && target.getHealth() < target.getMaxHealth() * 0.3F) {
             mult *= 1.0D + execute;
@@ -1439,8 +1503,7 @@ public final class LifeEvents {
                 event.setCharge(20);
             }
         }
-        pd.putDouble(PD_ARROW_MULT, LifeGrowth.damageMultiplier(LifeHelper.points(bow), LifeHelper.level(bow),
-                LifeHelper.personaOrCold(bow).isYandere()));
+        pd.putDouble(PD_ARROW_MULT, com.mcstudio.weaponspirit.evolution.SevenVirtues.growthMultiplier(bow));
         // 弓箭词条快照到玩家身上，等箭矢生成时再搬到箭上
         pd.putDouble("life_arrow_void", Math.min(0.8D, PerkSet.total(bow, Perk.VOID_ARROW)));
         pd.putDouble("life_arrow_marksman", Math.min(1.5D, PerkSet.total(bow, Perk.MARKSMAN)));
@@ -1687,6 +1750,33 @@ public final class LifeEvents {
         }
     }
 
+    /** 非大招的二级攻击（剑气/光环）：套用贞洁、谦逊、慷慨与宽容规则。 */
+    public static void applyVirtueSecondaryDamage(ServerPlayer player, LivingEntity target, float amount) {
+        if (target == null || !target.isAlive() || amount <= 0.0F) return;
+        ItemStack weapon = player.getMainHandItem();
+        if (!LifeHelper.isLifeWeapon(weapon)) {
+            applySecondaryDamage(player, target, amount);
+            return;
+        }
+        double multiplier = com.mcstudio.weaponspirit.evolution.SevenVirtues.humilityMultiplier(weapon);
+        LifeRuntime.State state = LifeRuntime.of(player);
+        if (com.mcstudio.weaponspirit.evolution.SevenVirtues.active(weapon, Perk.VIRTUE_CHASTITY)
+                && java.util.Objects.equals(state.virtueHeldId, LifeHelper.weaponIdOrNull(weapon)))
+            multiplier *= com.mcstudio.weaponspirit.evolution.SevenVirtues.chastityMultiplier(
+                    player.level().getGameTime() - state.virtueHeldSince);
+        if (com.mcstudio.weaponspirit.evolution.SevenVirtues.active(weapon, Perk.VIRTUE_PATIENCE)) {
+            int hits = com.mcstudio.weaponspirit.evolution.SevenVirtues.nextPatienceHit(player, weapon, target);
+            if (hits == 1) {
+                float health = target.getHealth();
+                amount = (float) (Math.min(amount * multiplier, Math.max(0.0F, health - 1.0F))
+                        / Math.max(0.000001D, multiplier));
+            } else {
+                multiplier *= com.mcstudio.weaponspirit.evolution.SevenVirtues.patienceMultiplier(hits);
+            }
+        }
+        applySecondaryDamage(player, target, (float) (amount * multiplier));
+    }
+
     /** 供大招 / 横扫 / 挡刀使用：施加一段不再吃本模组加成的伤害。 */
     public static void applySecondaryDamage(ServerPlayer player, LivingEntity target, float amount) {
         applySecondaryDamage(player, target, player.damageSources().playerAttack(player), amount);
@@ -1746,7 +1836,8 @@ public final class LifeEvents {
         }
         int maxDamage = weapon.getMaxDamage();
         boolean yandere = persona.isYandere();
-        boolean sacrifice = yandere && weapon.isDamageableItem()
+        boolean diligence = com.mcstudio.weaponspirit.evolution.SevenVirtues.active(weapon, Perk.VIRTUE_DILIGENCE);
+        boolean sacrifice = !diligence && yandere && weapon.isDamageableItem()
                 && LifeGuard.durabilityBelowHalf(weapon.getDamageValue(), maxDamage);
 
         event.setCanceled(true);
@@ -1781,7 +1872,7 @@ public final class LifeEvents {
                 com.mcstudio.weaponspirit.util.AdvancementGrants.grantForSpirit(player, shattered, com.mcstudio.weaponspirit.util.AdvancementGrants.GUARD_SAVE);
             }
         } else {
-            if (weapon.isDamageableItem() && maxDamage > 0) {
+            if (!diligence && weapon.isDamageableItem() && maxDamage > 0) {
                 weapon.setDamageValue(Math.max(0, maxDamage - 1));
             }
             if (online) {
@@ -1880,7 +1971,8 @@ public final class LifeEvents {
         if (!LifeGuard.canGuard(LifeHelper.kills(weapon), yandere, weapon.getDamageValue(), maxDamage)) {
             return;
         }
-        boolean sacrifice = LifeGuard.sacrifices(yandere, weapon.getDamageValue(), maxDamage);
+        boolean diligence = com.mcstudio.weaponspirit.evolution.SevenVirtues.active(weapon, Perk.VIRTUE_DILIGENCE);
+        boolean sacrifice = !diligence && LifeGuard.sacrifices(yandere, weapon.getDamageValue(), maxDamage);
 
         event.setAmount(0.0F);
         event.setCanceled(true);
@@ -1910,7 +2002,7 @@ public final class LifeEvents {
             LifeNetwork.sendGuard(player, shattered, true);
             forceSpeak(player, shattered, LifeDialogues.Cat.SAVE_SACRIFICE);
         } else {
-            weapon.setDamageValue(Math.max(0, maxDamage - 1));
+            if (!diligence) weapon.setDamageValue(Math.max(0, maxDamage - 1));
             LifeNetwork.sendGuard(player, weapon, false);
             forceSpeak(player, weapon, LifeDialogues.Cat.SAVE);
         }
@@ -2435,6 +2527,14 @@ public final class LifeEvents {
     /** 供大招等“非攻击入口”复用的病娇独占判定（会照常警告 / 计数 / 到次数就捏碎）。 */
     public static boolean tryBlockUse(ServerPlayer player, ItemStack used) {
         return isBlocked(player, used);
+    }
+
+    /** End Crystal explosion is environmental, even if another mod attributes the igniter as its cause. */
+    public static boolean isEndCrystalExplosion(net.minecraft.world.damagesource.DamageSource source) {
+        return source != null
+                && source.getDirectEntity() instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal
+                && source.getEntity() instanceof ServerPlayer
+                && "explosion.player".equals(source.type().msgId());
     }
 
     private static boolean isBlocked(ServerPlayer player, ItemStack used) {

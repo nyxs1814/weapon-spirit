@@ -11,6 +11,8 @@ import java.util.List;
 public final class LifeConfig {
 
     public static final ForgeConfigSpec SPEC;
+    public static final ForgeConfigSpec.DoubleValue STRONG_WILL_HP, STRONG_WILL_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue DIVINE_FRAGMENT_HP, DIVINE_FRAGMENT_CHANCE;
 
     // ---- 成长与耐久 ----
     public static final ForgeConfigSpec.IntValue CHATTER_MIN_KILLS;
@@ -31,6 +33,9 @@ public final class LifeConfig {
     // ---- 替死 ----
     public static final ForgeConfigSpec.IntValue GUARD_NORMAL_KILLS;
     public static final ForgeConfigSpec.IntValue GUARD_YANDERE_KILLS;
+    public static final ForgeConfigSpec.IntValue SINS_UNLOCK_KILLS;
+    public static final ForgeConfigSpec.IntValue VIRTUES_UNLOCK_KILLS;
+    public static final ForgeConfigSpec.BooleanValue MORAL_PERSONALITY_RESTRICTION;
 
     // ---- 狂热 ----
     public static final ForgeConfigSpec.IntValue FRENZY_WINDOW_SECONDS;
@@ -92,6 +97,12 @@ public final class LifeConfig {
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+        b.push("choiceDrops");
+        STRONG_WILL_HP = b.comment("Victim maximum health required for Strong Will.").defineInRange("strongWillHealth", 500.0D, 0.0D, 1.0E12D);
+        STRONG_WILL_CHANCE = b.comment("Probability from 0 to 1.").defineInRange("strongWillChance", 0.5D, 0.0D, 1.0D);
+        DIVINE_FRAGMENT_HP = b.comment("Victim maximum health required for Divine Fragment.").defineInRange("divineFragmentHealth", 1000.0D, 0.0D, 1.0E12D);
+        DIVINE_FRAGMENT_CHANCE = b.comment("Probability from 0 to 1.").defineInRange("divineFragmentChance", 0.01D, 0.0D, 1.0D);
+        b.pop();
 
         b.comment("成长与耐久").push("growth");
         CHATTER_MIN_KILLS = b.comment("闲聊台词所需的杀敌数（还要 2 级）").defineInRange("chatterMinKills", 100, 0, 1_000_000);
@@ -114,6 +125,15 @@ public final class LifeConfig {
         b.comment("替死").push("guard");
         GUARD_NORMAL_KILLS = b.comment("普通性格挡刀所需杀敌数").defineInRange("normalKills", 1_000, 0, 1_000_000);
         GUARD_YANDERE_KILLS = b.comment("病娇挡刀所需杀敌数").defineInRange("yandereKills", 100, 0, 1_000_000);
+        b.pop();
+
+        b.comment("七大罪与七美德抽取门槛（0 = 无杀敌数限制）").push("moralPerks");
+        SINS_UNLOCK_KILLS = b.comment("七大罪进入史诗保底抽取池所需击杀数")
+                .defineInRange("sinsUnlockKills", 1000, 0, 10_000_000);
+        VIRTUES_UNLOCK_KILLS = b.comment("七美德进入史诗保底抽取池所需击杀数")
+                .defineInRange("virtuesUnlockKills", 1000, 0, 10_000_000);
+        MORAL_PERSONALITY_RESTRICTION = b.comment("是否限制性格：罪恶仅傲娇/病娇，美德仅阳光/高冷")
+                .define("personalityRestriction", true);
         b.pop();
 
         b.comment("狂热模式").push("frenzy");
@@ -340,6 +360,12 @@ public final class LifeConfig {
 
     public static int ultimateUnlockKills() {
         return loaded() ? ULTIMATE_UNLOCK_KILLS.get() : 10_000;
+    }
+
+    public static int sinsUnlockKills() { return loaded() ? SINS_UNLOCK_KILLS.get() : 1000; }
+    public static int virtuesUnlockKills() { return loaded() ? VIRTUES_UNLOCK_KILLS.get() : 1000; }
+    public static boolean moralPersonalityRestriction() {
+        return !loaded() || MORAL_PERSONALITY_RESTRICTION.get();
     }
 
     public static int rapidFireKills() {

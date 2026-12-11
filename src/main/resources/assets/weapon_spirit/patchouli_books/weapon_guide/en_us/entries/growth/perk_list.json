@@ -7,19 +7,19 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(l)Melee$(): Void Edge, Execute, Critical Mastery, Haste, Sweep Mastery, Sword Wave, Bloodthirst, and Reach. Tridents cannot roll Sweep Mastery. Sword Wave also triggers on air swings. Frenzy perks: cooldown, power, and activation threshold."
+      "text": "Melee$(): Void Edge, Execute, Critical Mastery, Haste, Sweep Mastery, Sword Wave, Bloodthirst, and Reach. Tridents cannot roll Sweep Mastery. Sword Wave also triggers on air swings. Frenzy perks: cooldown, power, and activation threshold."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Bows$(): Void Arrow, Pierce, Rapid, Marksman, Quick Draw, Low Gravity, No Drag, Swift, and Explosive Arrow. Critical Arrow can create an extra floating arrow. Elbow improves knockback when striking with a bow. $(br2)$(l)Ender Hunter$(): hidden perk earned by killing an Enderman with a bow melee strike; your arrows bypass its projectile evasion."
+      "text": "Bows$(): Void Arrow, Pierce, Rapid, Marksman, Quick Draw, Low Gravity, No Drag, Swift, and Explosive Arrow. Critical Arrow can create an extra floating arrow. Elbow improves knockback when striking with a bow. $(br2)Ender Hunter$(): hidden perk earned by killing an Enderman with a bow melee strike; your arrows bypass its projectile evasion."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)General$(): Fate, Penetrate, Guard, Block, Toughness, Giant Slayer, and Feast. Ultimate Cost and Ultimate Cooldown enter the pool after ultimate unlock. Multiplicative effects combine as 1-(1-a)(1-b)...; Greed adjusts each eligible roll first."
+      "text": "General$(): Fate, Penetrate, Guard, Block, Toughness, Giant Slayer, and Feast. Ultimate Cost and Ultimate Cooldown enter the pool after ultimate unlock. Multiplicative effects combine as 1-(1-a)(1-b)...; Greed adjusts each eligible roll first."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Exclusive legendary perks$(): Soul Snatch, Bypass Limit, Kill Aura, and Longinus. Bloodstained Longinus evolves after Godslayer. $(br2)$(l)Seven Sins$(): Envy, Gluttony, Greed, Lust, Wrath, Sloth, Pride. See $(l:weapon_spirit:growth/seven_sins)Seven Sins$(/l) for conditions, bonuses, and drawbacks. Perks can be toggled in the H panel."
+      "text": "Exclusive legendary perks$(): Soul Snatch, Bypass Limit, Kill Aura, and Longinus. Bloodstained Longinus has an evolved bloodstained form. $(br2)Seven Sins$(): Envy, Gluttony, Greed, Lust, Wrath, Sloth, Pride. See $(l:weapon_spirit:growth/seven_sins)Seven Sins$(/l) for conditions, bonuses, and drawbacks. Seven Sins roll only for tsundere/yandere weapons; Seven Virtues only for sunny/cold weapons after 1,000 kills. See $(l:weapon_spirit:growth/seven_virtues)Seven Virtues$(/l). Perks can be toggled in the H panel."
     }
   ]
 }

@@ -2913,8 +2913,16 @@ public final class LifeGameTests {
     }
 
     /** 七大罪的抽取门槛：千杀 + 傲娇/病娇，且同一罪不会刷出第二条。 */
-    @GameTest(template = "empty", timeoutTicks = 60)
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "moral_defaults")
     public static void sevenSinsEligibility(GameTestHelper helper) {
+        var gate = com.mcstudio.weaponspirit.config.LifeConfig.SINS_UNLOCK_KILLS;
+        var virtueGate = com.mcstudio.weaponspirit.config.LifeConfig.VIRTUES_UNLOCK_KILLS;
+        var restriction = com.mcstudio.weaponspirit.config.LifeConfig.MORAL_PERSONALITY_RESTRICTION;
+        int savedGate=gate.get(), savedVirtueGate=virtueGate.get();
+        boolean savedRestriction=restriction.get();
+        try {
+            gate.set(1000); virtueGate.set(1000); restriction.set(true);
+
         var level = helper.getLevel();
         var player = isolatedPlayer(level, "ws-sins");
 
@@ -2933,22 +2941,27 @@ public final class LifeGameTests {
         cold.enchant(ModEnchantments.LIFE.get(), 2);
         LifeHelper.awaken(cold, LifePersona.COLD);
         LifeHelper.setKills(cold, 5_000);
-        // 性格限制暂时放开（七美德还没做）：高冷/阳光同样满足门票
-        check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(cold),
-                "[SINS] 性格限制暂时放开，高冷 + 千杀也应满足门票");
+        check(!com.mcstudio.weaponspirit.evolution.SevenSins.eligible(cold)
+                        && com.mcstudio.weaponspirit.evolution.SevenVirtues.eligible(cold),
+                "[MORAL] 高冷千杀武器只能进入七美德池");
 
         ItemStack taunt = new ItemStack(Items.DIAMOND_SWORD);
         taunt.enchant(ModEnchantments.LIFE.get(), 2);
         LifeHelper.awaken(taunt, LifePersona.TAUNT);
         LifeHelper.setKills(taunt, 5_000);
-        check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(taunt),
-                "[SINS] 傲娇 + 千杀应满足门槛");
+        check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(taunt)
+                        && !com.mcstudio.weaponspirit.evolution.SevenVirtues.eligible(taunt),
+                "[SINS] 傲娇千杀只能进入七大罪池");
 
         // 七大罪本身是传说级
         check(com.mcstudio.weaponspirit.evolution.Perk.SIN_ENVY.legendary(),
                 "[SINS] 七大罪应标记为传说词条");
         check(com.mcstudio.weaponspirit.evolution.Perk.sins().size() == 7, "[SINS] 应正好 7 条");
         helper.succeed();
+
+        } finally {
+            gate.set(savedGate); virtueGate.set(savedVirtueGate); restriction.set(savedRestriction);
+        }
     }
 
     /** 贪婪：史诗以下失效、史诗以上翻倍，传说词条不翻倍。 */
@@ -3054,28 +3067,47 @@ public final class LifeGameTests {
         helper.succeed();
     }
 
-    /**
-     * 七大罪的门票：**千杀 + 已觉醒**，性格先不限制（七美德还没做）。
-     */
-    @GameTest(template = "empty", timeoutTicks = 60)
-    public static void sevenSinsNeedThousandKillsRegardlessOfPersona(GameTestHelper helper) {
+    /** 七大罪与七美德各自只对指定性格开放，并且都要求千杀。 */
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "moral_defaults")
+    public static void sinAndVirtueSelectionUsePersonalityPools(GameTestHelper helper) {
+        var gate = com.mcstudio.weaponspirit.config.LifeConfig.SINS_UNLOCK_KILLS;
+        var virtueGate = com.mcstudio.weaponspirit.config.LifeConfig.VIRTUES_UNLOCK_KILLS;
+        var restriction = com.mcstudio.weaponspirit.config.LifeConfig.MORAL_PERSONALITY_RESTRICTION;
+        int savedGate=gate.get(), savedVirtueGate=virtueGate.get();
+        boolean savedRestriction=restriction.get();
+        try {
+            gate.set(1000); virtueGate.set(1000); restriction.set(true);
+
         var level = helper.getLevel();
         isolatedPlayer(level, "ws-sins-gate");
-
-        for (LifePersona persona : new LifePersona[]{LifePersona.TAUNT, LifePersona.SUNNY,
-                LifePersona.COLD, LifePersona.YANDERE}) {
-            ItemStack low = new ItemStack(Items.DIAMOND_SWORD);
-            low.enchant(ModEnchantments.LIFE.get(), 2);
-            LifeHelper.awaken(low, persona);
-            LifeHelper.setKills(low, 999);
-            check(!com.mcstudio.weaponspirit.evolution.SevenSins.eligible(low),
-                    "[SINS] 999 杀不该满足门票（" + persona + "）");
-
-            LifeHelper.setKills(low, 1_000);
-            check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(low),
-                    "[SINS] 千杀之后任何性格都应满足门票（" + persona + "）");
+        for (LifePersona persona : LifePersona.values()) {
+            ItemStack weapon = new ItemStack(Items.DIAMOND_SWORD);
+            weapon.enchant(ModEnchantments.LIFE.get(), 2);
+            LifeHelper.awaken(weapon, persona);
+            LifeHelper.setKills(weapon, 999);
+            check(!com.mcstudio.weaponspirit.evolution.SevenSins.eligible(weapon)
+                            && !com.mcstudio.weaponspirit.evolution.SevenVirtues.eligible(weapon),
+                    "[MORAL] 999 kills must not unlock moral pools: " + persona);
+            LifeHelper.setKills(weapon, 1_000);
+            check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(weapon)
+                            == (persona == LifePersona.TAUNT || persona == LifePersona.YANDERE),
+                    "[SINS] only taunt/yandere can roll sins: " + persona);
+            check(com.mcstudio.weaponspirit.evolution.SevenVirtues.eligible(weapon)
+                            == (persona == LifePersona.SUNNY || persona == LifePersona.COLD),
+                    "[VIRTUE] only sunny/cold can roll virtues: " + persona);
+            if (persona == LifePersona.SUNNY) {
+                com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                        com.mcstudio.weaponspirit.evolution.Perk.SIN_ENVY, 1.0D);
+                check(com.mcstudio.weaponspirit.evolution.PerkSet.hasSin(weapon,
+                        com.mcstudio.weaponspirit.evolution.Perk.SIN_ENVY),
+                        "Legacy/command-granted sin continues to function regardless of personality");
+            }
         }
         helper.succeed();
+
+        } finally {
+            gate.set(savedGate); virtueGate.set(savedVirtueGate); restriction.set(savedRestriction);
+        }
     }
 
     /** 怠惰：一出刀（命中或挥空）就要清空蓄势，不能越打越强。 */
@@ -3473,6 +3505,538 @@ public final class LifeGameTests {
         check(count == 1L, "Gluttony weapon switching must not stack old modifiers: " + count);
         check(Double.isFinite(com.mcstudio.weaponspirit.evolution.SevenSins.slothBonus(-20L)),
                 "Negative elapsed charge must not produce NaN damage");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void virtueCurvesAreBounded(GameTestHelper helper) {
+        check(Math.abs(com.mcstudio.weaponspirit.evolution.SevenVirtues.chastityMultiplier(0)-1.0D)<1e-9,
+                "Chastity starts at base damage");
+        check(Math.abs(com.mcstudio.weaponspirit.evolution.SevenVirtues.chastityMultiplier(300)-1.75D)<1e-9,
+                "Chastity is linear at 15 seconds");
+        check(Math.abs(com.mcstudio.weaponspirit.evolution.SevenVirtues.chastityMultiplier(600)-2.5D)<1e-9,
+                "Chastity caps at 150 percent extra after 30 seconds");
+        check(com.mcstudio.weaponspirit.evolution.SevenVirtues.chastityMultiplier(10000)==2.5D,
+                "Chastity remains clamped");
+        check(com.mcstudio.weaponspirit.evolution.SevenVirtues.charityLevel(0)==1
+                        && com.mcstudio.weaponspirit.evolution.SevenVirtues.charityLevel(1000000)==255
+                        && com.mcstudio.weaponspirit.evolution.SevenVirtues.charityLevel(100000)==26
+                        && com.mcstudio.weaponspirit.evolution.SevenVirtues.charityLevel(Integer.MAX_VALUE)==255,
+                "Charity effect level maps kills to 1..255 safely");
+        check(Math.abs(com.mcstudio.weaponspirit.evolution.SevenVirtues.patienceMultiplier(1)-1.0D)<1e-9
+                        && Math.abs(com.mcstudio.weaponspirit.evolution.SevenVirtues.patienceMultiplier(2)-1.2D)<1e-9
+                        && Math.abs(com.mcstudio.weaponspirit.evolution.SevenVirtues.patienceMultiplier(3)-1.4D)<1e-9
+                        && Math.abs(com.mcstudio.weaponspirit.evolution.SevenVirtues.patienceMultiplier(34)-7.6D)<1e-9
+                        && Math.abs(com.mcstudio.weaponspirit.evolution.SevenVirtues.patienceMultiplier(100)-7.77D)<1e-9,
+                "Patience grows geometrically and caps at 7.77x");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void virtueSelectionIsPersonalityAndKillGated(GameTestHelper helper) {
+        var player=isolatedPlayer(helper.getLevel(), "virtue-gates");
+        for (var persona : new LifePersona[]{LifePersona.SUNNY, LifePersona.COLD, LifePersona.TAUNT, LifePersona.YANDERE}) {
+            var weapon=new ItemStack(Items.IRON_SWORD);
+            weapon.enchant(ModEnchantments.LIFE.get(),2);
+            LifeHelper.awaken(weapon,persona);
+            LifeHelper.setKills(weapon,999);
+            check(!com.mcstudio.weaponspirit.evolution.SevenVirtues.eligible(weapon), "Virtue requires 1,000 kills");
+            LifeHelper.setKills(weapon,1000);
+            check(com.mcstudio.weaponspirit.evolution.SevenVirtues.eligible(weapon)==(persona==LifePersona.SUNNY||persona==LifePersona.COLD),
+                    "Virtue personality gate mismatch: "+persona);
+            check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(weapon)==(persona==LifePersona.TAUNT||persona==LifePersona.YANDERE),
+                    "Sin personality gate mismatch: "+persona);
+            if (persona == LifePersona.SUNNY) {
+                com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                        com.mcstudio.weaponspirit.evolution.Perk.SIN_ENVY, 1.0D);
+                check(com.mcstudio.weaponspirit.evolution.PerkSet.hasSin(weapon,
+                        com.mcstudio.weaponspirit.evolution.Perk.SIN_ENVY),
+                        "Legacy or command-granted sins must keep working regardless of personality");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void virtueCollectionAchievementsNeedAllEnabledOrOwned(GameTestHelper helper) {
+        var player=isolatedPlayer(helper.getLevel(), "virtue-achievements");
+        var weapon=new ItemStack(Items.DIAMOND_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(),2);
+        LifeHelper.awaken(weapon,LifePersona.SUNNY);
+        LifeHelper.setOwner(weapon,player.getUUID(),player.getName().getString());
+        LifeHelper.setKills(weapon,100000);
+        for (var perk: com.mcstudio.weaponspirit.evolution.Perk.virtues())
+            com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,perk,1.0D);
+        player.getInventory().setItem(0,weapon);
+        player.getInventory().selected=0;
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.checkCollections(player,weapon);
+        check(com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player)
+                .contains(com.mcstudio.weaponspirit.util.AdvancementGrants.CRUCIFIED),
+                "Full virtue set awards Crucified");
+        var holyJson = net.minecraft.network.chat.Component.Serializer.toJson(weapon.getHoverName());
+        check(holyJson.contains("item.weapon_spirit.holy_prefix"),
+                "Holy title uses the shared prefix key, not a sword-only word");
+        check(weapon.getHoverName().getStyle().getColor() != null
+                        && weapon.getHoverName().getStyle().getColor().getValue() == 0xFFAA00,
+                "Holy title is gold");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void diligenceDropSurvivesLavaAndRecoversFromVoid(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_DILIGENCE, 1.0D);
+        var pos = helper.absolutePos(new net.minecraft.core.BlockPos(1, 2, 1));
+        var item = new net.minecraft.world.entity.item.ItemEntity(level, pos.getX(), pos.getY(), pos.getZ(), weapon);
+        level.addFreshEntity(item);
+        check(item.isInvulnerable(), "Diligence drop is protected on entity join");
+        item.hurt(level.damageSources().lava(), 100.0F);
+        check(item.isAlive() && !item.getItem().isEmpty(), "Lava must not destroy diligent weapon");
+        item.teleportTo(pos.getX(), level.getMinBuildHeight() - 5.0D, pos.getZ());
+        com.mcstudio.weaponspirit.event.SevenVirtuesEvents.protectDrop(item);
+        check(item.isAlive() && item.getY() >= level.getMinBuildHeight(), "Void recovery preserves drop");
+        item.discard();
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void temperanceDoesNotRefundUnconsumedItem(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "temperance-no-consumption");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_TEMPERANCE, 1.0D);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon);
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(Items.ENDER_PEARL, 8));
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        state.temperanceRestore = new ItemStack(Items.ENDER_PEARL);
+        state.temperanceHand = net.minecraft.world.InteractionHand.OFF_HAND;
+        state.temperanceCountBefore = 8;
+        state.temperanceRestoreAt = helper.getLevel().getGameTime();
+        state.temperanceConfirmed = false;
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.tick(player);
+        check(player.getOffhandItem().getCount() == 8, "Failed item use must never create a refund");
+        check(state.temperanceRestore.isEmpty(), "Unconsumed transaction is cleared");
+        check(state.virtueNextUse == 0L, "Failed item use must not start refund cooldown");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void humilityCharityDamageAppliedOnce(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "virtue-multiplier");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_HUMILITY, 1.0D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_CHARITY, 1.0D);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon);
+        var target = helper.spawn(net.minecraft.world.entity.EntityType.COW, 1, 1, 1);
+        var event = new net.minecraftforge.event.entity.living.LivingHurtEvent(target,
+                player.damageSources().playerAttack(player), 10.0F);
+        com.mcstudio.weaponspirit.event.LifeEvents.applyVirtueDamage(event, player, weapon);
+        check(Math.abs(event.getAmount() - 17.0F) < 0.001F, "Charity must not halve the base hit when growth bonus is zero");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void diligenceBlocksVanillaWearAndRestoresOriginalFlag(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "diligence-wear");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        var perk = com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_DILIGENCE;
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon, perk, 1.0D);
+        weapon.setDamageValue(12);
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.syncDiligenceDurability(weapon);
+        weapon.hurtAndBreak(3, player, p -> {});
+        check(weapon.getDamageValue() == 12, "Enabled Diligence must block vanilla durability wear");
+        com.mcstudio.weaponspirit.evolution.PerkSet.toggle(weapon, perk);
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.syncDiligenceDurability(weapon);
+        check(!weapon.getTag().getBoolean("Unbreakable"), "Disabling restores originally breakable weapon");
+        weapon.hurtAndBreak(3, player, p -> {});
+        check(weapon.getDamageValue() == 15, "Disabled Diligence allows vanilla wear");
+        weapon.getOrCreateTag().putBoolean("Unbreakable", true);
+        com.mcstudio.weaponspirit.evolution.PerkSet.toggle(weapon, perk);
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.syncDiligenceDurability(weapon);
+        com.mcstudio.weaponspirit.evolution.PerkSet.toggle(weapon, perk);
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.syncDiligenceDurability(weapon);
+        check(weapon.getTag().getBoolean("Unbreakable"), "Originally unbreakable item retains its flag");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void patienceFirstHitClampsFinalDamageToOneHealth(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "patience-final");
+        var target = helper.spawn(net.minecraft.world.entity.EntityType.COW, 1, 1, 1);
+        target.setHealth(10.0F);
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        state.virtuePatienceFirstHitTargets.add(target.getUUID());
+        var event = new net.minecraftforge.event.entity.living.LivingDamageEvent(target,
+                player.damageSources().playerAttack(player), 100.0F);
+        com.mcstudio.weaponspirit.evolution.PerkEffects.onDamageApplied(event);
+        check(!event.isCanceled() && Math.abs(event.getAmount() - 9.0F) < 0.001F,
+                "Lethal first hit must deal damage but leave one health");
+        check(!state.virtuePatienceFirstHitTargets.contains(target.getUUID()), "First-hit protection is consumed once");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void chastityRejectsForeignInventoryButToggleAllowsIt(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "chastity-foreign");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        LifeHelper.setOwner(weapon, java.util.UUID.randomUUID(), "OriginalOwner");
+        var perk = com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_CHASTITY;
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon, perk, 1.0D);
+        player.getInventory().setItem(5, weapon);
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.tick(player);
+        check(player.getInventory().getItem(5).isEmpty(), "Foreign weapon must leave player inventory");
+        com.mcstudio.weaponspirit.evolution.PerkSet.toggle(weapon, perk);
+        player.getInventory().setItem(5, weapon);
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.tick(player);
+        check(!player.getInventory().getItem(5).isEmpty(), "Disabled Chastity permits transfer");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void kindnessHealsRoundedUpAndCharityHasSafeLevel255(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "virtue-aura-health");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        LifeHelper.setKills(weapon, 1000000);
+        LifeHelper.setOwner(weapon, player.getUUID(), "AuraOwner");
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_KINDNESS, 1.0D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_CHARITY, 1.0D);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon);
+        player.setHealth(10.0F);
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        state.virtueNextHeal = 0L;
+        state.virtueNextAura = 0L;
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.tick(player);
+        check(Math.abs(player.getHealth() - 11.0F) < 0.001F, "3 percent of 20 rounds up to one health");
+        var strength = player.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST);
+        var absorption = player.getEffect(net.minecraft.world.effect.MobEffects.ABSORPTION);
+        check(strength != null && strength.getAmplifier() == 254, "1m kills grants Strength level 255");
+        check(absorption != null && absorption.getAmplifier() == 254, "1m kills grants Absorption level 255");
+        check(Float.isFinite(player.getAbsorptionAmount()) && player.getAbsorptionAmount() >= 0.0F,
+                "High-level absorption must remain finite and nonnegative");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void moralConfigZeroKillsAndPersonalityToggleAffectEligibility(GameTestHelper helper) {
+        var sins = com.mcstudio.weaponspirit.config.LifeConfig.SINS_UNLOCK_KILLS;
+        var virtues = com.mcstudio.weaponspirit.config.LifeConfig.VIRTUES_UNLOCK_KILLS;
+        var personalities = com.mcstudio.weaponspirit.config.LifeConfig.MORAL_PERSONALITY_RESTRICTION;
+        int oldSins = sins.get();
+        int oldVirtues = virtues.get();
+        boolean oldRestriction = personalities.get();
+        try {
+            sins.set(0);
+            virtues.set(0);
+            personalities.set(false);
+            for (var persona : LifePersona.values()) {
+                ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+                weapon.enchant(ModEnchantments.LIFE.get(), 2);
+                LifeHelper.awaken(weapon, persona);
+                LifeHelper.setKills(weapon, 0);
+                check(com.mcstudio.weaponspirit.evolution.SevenSins.eligible(weapon),
+                        "Zero threshold and disabled personality restriction must allow sins: " + persona);
+                check(com.mcstudio.weaponspirit.evolution.SevenVirtues.eligible(weapon),
+                        "Zero threshold and disabled personality restriction must allow virtues: " + persona);
+            }
+        } finally {
+            sins.set(oldSins);
+            virtues.set(oldVirtues);
+            personalities.set(oldRestriction);
+        }
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void patienceRealDamageChainProtectsFirstAndAllowsSecond(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "patience-real-chain");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        LifeHelper.setOwner(weapon, player.getUUID(), "PatienceOwner");
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_PATIENCE, 1.0D);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon);
+        var target = helper.spawn(net.minecraft.world.entity.EntityType.COW, 1, 1, 1);
+        target.setHealth(10.0F);
+        target.hurt(player.damageSources().playerAttack(player), 100.0F);
+        check(target.isAlive() && Math.abs(target.getHealth() - 1.0F) < 0.01F,
+                "Real first hit must leave exactly one health; got " + target.getHealth());
+        target.invulnerableTime = 0;
+        target.hurt(player.damageSources().playerAttack(player), 100.0F);
+        check(!target.isAlive(), "Second real hit may kill");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void ultimateSecondaryDamageBypassesPatienceFirstHit(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "patience-ultimate");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_PATIENCE, 1.0D);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon);
+        var target = helper.spawn(net.minecraft.world.entity.EntityType.COW, 1, 1, 1);
+        target.setHealth(10.0F);
+        com.mcstudio.weaponspirit.event.LifeEvents.applySecondaryDamage(player, target, 100.0F);
+        check(!target.isAlive(), "Ultimate secondary damage must remain lethal on the first hit");
+        check(com.mcstudio.weaponspirit.util.LifeRuntime.of(player).virtuePatienceByTarget.isEmpty(),
+                "Ultimate damage must not advance ordinary patience hit sequence");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void patienceAreaDamageCountsOnceAndResetsAfterFiveSeconds(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "patience-area");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_PATIENCE, 1.0D);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon);
+        var target = helper.spawn(net.minecraft.world.entity.EntityType.COW, 1, 1, 1);
+        target.setHealth(10.0F);
+        com.mcstudio.weaponspirit.event.LifeEvents.applyVirtueSecondaryDamage(player, target, 100.0F);
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        check(target.isAlive() && Math.abs(target.getHealth() - 1.0F) < 0.01F,
+                "Area attack first hit must leave one health");
+        check(state.virtuePatienceByTarget.get(target.getUUID()) == 1, "Area hit must count exactly once");
+        target.setHealth(10.0F);
+        state.virtuePatienceTargetLastHit.put(target.getUUID(), helper.getLevel().getGameTime() - 101L);
+        com.mcstudio.weaponspirit.event.LifeEvents.applyVirtueSecondaryDamage(player, target, 100.0F);
+        check(target.isAlive() && Math.abs(target.getHealth() - 1.0F) < 0.01F,
+                "More than five seconds resets nonlethal first hit");
+        check(state.virtuePatienceByTarget.get(target.getUUID()) == 1, "Reset hit is first hit again");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void legacySunnyAllSinsStillAwardsLucifer(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "legacy-lucifer");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        LifeHelper.setOwner(weapon, player.getUUID(), "LegacyOwner");
+        LifeHelper.setKills(weapon, 1000);
+        for (var sin : com.mcstudio.weaponspirit.evolution.Perk.sins())
+            com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon, sin, 1.0D);
+        check(!com.mcstudio.weaponspirit.evolution.SevenSins.eligible(weapon),
+                "Sunny weapon cannot newly roll sins under default restriction");
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.checkCollections(player, weapon);
+        check(com.mcstudio.weaponspirit.util.AdvancementGrants.grantedIds(player)
+                        .contains(com.mcstudio.weaponspirit.util.AdvancementGrants.LUCIFER),
+                "Legacy sin collection must award Lucifer regardless of personality");
+        var demonicJson = net.minecraft.network.chat.Component.Serializer.toJson(weapon.getHoverName());
+        check(demonicJson.contains("item.weapon_spirit.demonic_prefix"),
+                "Demonic title uses the shared prefix key");
+        check(weapon.getHoverName().getStyle().getColor() != null
+                        && weapon.getHoverName().getStyle().getColor().getValue() == 0xFF5555,
+                "Demonic title is red");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void virtueRealDamageChainMultipliesOnlyOnce(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "virtue-real-multiplier");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        LifeHelper.setOwner(weapon, player.getUUID(), "MultiplierOwner");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon);
+        var baseline = helper.spawn(net.minecraft.world.entity.EntityType.COW, 1, 1, 1);
+        float before = baseline.getHealth();
+        baseline.hurt(player.damageSources().playerAttack(player), 2.0F);
+        float normal = before - baseline.getHealth();
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_HUMILITY, 1.0D);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_CHARITY, 1.0D);
+        var modified = helper.spawn(net.minecraft.world.entity.EntityType.COW, 2, 1, 1);
+        before = modified.getHealth();
+        modified.hurt(player.damageSources().playerAttack(player), 2.0F);
+        float actual = before - modified.getHealth();
+        check(normal > 0.0F && Math.abs(actual / normal - 1.7F) < 0.01F,
+                "Real chain expected exactly one 1.7 factor with zero growth bonus; ratio=" + actual / normal);
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void temperancePotionRefundReplacesBottleAndStartsCooldown(GameTestHelper helper) {
+        var player = isolatedPlayer(helper.getLevel(), "temperance-bottle");
+        ItemStack weapon = new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(), 2);
+        LifeHelper.awaken(weapon, LifePersona.SUNNY);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(weapon,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_TEMPERANCE, 1.0D);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon);
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(Items.GLASS_BOTTLE));
+        var state = com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
+        state.temperanceRestore = new ItemStack(Items.POTION);
+        state.temperanceHand = net.minecraft.world.InteractionHand.OFF_HAND;
+        state.temperanceConfirmed = true;
+        state.temperanceRestoreAt = helper.getLevel().getGameTime();
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.tick(player);
+        check(player.getOffhandItem().is(Items.POTION), "Refund must replace consumed bottle with potion");
+        check(com.mcstudio.weaponspirit.event.SevenVirtuesEvents.countMatching(player,
+                new ItemStack(Items.GLASS_BOTTLE)) == 0, "Refund must not retain an extra bottle");
+        check(state.virtueNextUse == helper.getLevel().getGameTime() + 140L,
+                "Successful refund starts shared seven-second cooldown");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void choiceConsumableCancelConfirmAndLegendaryExclusion(GameTestHelper helper) {
+        var player=isolatedPlayer(helper.getLevel(), "choice-consumable");
+        var weapon=new ItemStack(Items.IRON_SWORD);
+        weapon.enchant(ModEnchantments.LIFE.get(),2);
+        LifeHelper.awaken(weapon,LifePersona.SUNNY);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,weapon);
+        var consumable=com.mcstudio.weaponspirit.registry.ModItems.STRONG_WILL.get();
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,new ItemStack(consumable,2));
+        consumable.use(helper.getLevel(),player,net.minecraft.world.InteractionHand.OFF_HAND);
+        check(player.containerMenu!=player.inventoryMenu,"Consumable must open a menu");
+        player.closeContainer();
+        check(player.getOffhandItem().getCount()==2 && com.mcstudio.weaponspirit.evolution.PerkSet.list(weapon).isEmpty(),"Cancel is free");
+        consumable.use(helper.getLevel(),player,net.minecraft.world.InteractionHand.OFF_HAND);
+        var menu=player.containerMenu;
+        menu.clicked(0,0,net.minecraft.world.inventory.ClickType.PICKUP,player);
+        check(player.getOffhandItem().getCount()==1,"Confirm consumes exactly one item");
+        check(com.mcstudio.weaponspirit.evolution.PerkSet.list(weapon).size()==1,"Confirm grants exactly one perk");
+        menu.clicked(0,0,net.minecraft.world.inventory.ClickType.PICKUP,player);
+        check(player.getOffhandItem().getCount()==1,"Stale repeated click cannot consume again");
+        var epic=com.mcstudio.weaponspirit.evolution.ChoiceConsumableRules.eligible(weapon,false);
+        var legendary=com.mcstudio.weaponspirit.evolution.ChoiceConsumableRules.eligible(weapon,true);
+        check(epic.size()<=54 && legendary.size()<=54,"All options must fit the menu");
+        check(epic.stream().noneMatch(com.mcstudio.weaponspirit.evolution.Perk::legendary),"Epic item excludes legendary pool");
+        check(legendary.containsAll(epic) && !legendary.contains(com.mcstudio.weaponspirit.evolution.Perk.LONGINUS),"Legendary item includes ordinary legendary-tier options but excludes Longinus");
+        for(var perk:epic) for(int attempt=0;attempt<30;attempt++)
+            check(com.mcstudio.weaponspirit.evolution.ChoiceConsumableRules.roll(perk,player.getRandom(),false).rarity()
+                    ==com.mcstudio.weaponspirit.evolution.Perk.Rarity.EPIC,"Strong Will grants exactly epic tier: "+perk);
+        for(var perk:legendary)
+            check(com.mcstudio.weaponspirit.evolution.ChoiceConsumableRules.roll(perk,player.getRandom(),true).rarity()
+                    ==com.mcstudio.weaponspirit.evolution.Perk.Rarity.LEGENDARY,"Divine Fragment grants legendary tier");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void choiceDropThresholdAndProbabilityBoundaries(GameTestHelper helper) {
+        check(!com.mcstudio.weaponspirit.evolution.ChoiceDrops.succeeds(499,500,1,0),"Below threshold must not drop");
+        check(com.mcstudio.weaponspirit.evolution.ChoiceDrops.succeeds(500,500,0.5,0.49),"Threshold is inclusive");
+        check(!com.mcstudio.weaponspirit.evolution.ChoiceDrops.succeeds(500,500,0.5,0.5),"Probability boundary is exclusive");
+        check(!com.mcstudio.weaponspirit.evolution.ChoiceDrops.succeeds(1000,1000,0,0),"Zero probability disables drops");
+        check(com.mcstudio.weaponspirit.evolution.ChoiceDrops.succeeds(1000,1000,1,0.999),"One probability guarantees drops");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void killAuraArrowSpawnsOutsideOwnerAndSkipsSelfHit(GameTestHelper helper) {
+        var level=helper.getLevel();
+        var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        player.moveTo(helper.absolutePos(new net.minecraft.core.BlockPos(4,2,4)).getX()+0.5D,
+                helper.absolutePos(new net.minecraft.core.BlockPos(4,2,4)).getY(),
+                helper.absolutePos(new net.minecraft.core.BlockPos(4,2,4)).getZ()+0.5D,0,0);
+        ItemStack bow=new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(),2); LifeHelper.awaken(bow,LifePersona.COLD);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(bow,com.mcstudio.weaponspirit.evolution.Perk.KILL_AURA,1);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(bow,com.mcstudio.weaponspirit.evolution.Perk.LOW_GRAVITY,0.5);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(bow,com.mcstudio.weaponspirit.evolution.Perk.NO_DRAG,0.5);
+        player.getInventory().setItem(0,bow); player.getInventory().selected=0;
+        var target=helper.spawn(net.minecraft.world.entity.EntityType.COW,
+                (int)Math.floor(player.getX()+player.getLookAngle().x*5.0D),
+                (int)Math.floor(player.getY()),
+                (int)Math.floor(player.getZ()+player.getLookAngle().z*5.0D));
+        target.setPos(player.getX()+player.getLookAngle().x*5.0D,player.getY(),
+                player.getZ()+player.getLookAngle().z*5.0D);
+        com.mcstudio.weaponspirit.util.LifeRuntime.of(player).nextMeleeTick=0;
+        com.mcstudio.weaponspirit.evolution.PerkEffects.killAura(player,bow);
+        var arrows=level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class,
+                player.getBoundingBox().inflate(5),a->a.getPersistentData().getBoolean("ws_kill_aura_arrow"));
+        check(arrows.size()==1,"One marked aura arrow should spawn");
+        var arrow=arrows.get(0);
+        check(arrow.getOwner()==player,"Aura arrow owner remains caster");
+        check(!arrow.getBoundingBox().intersects(player.getBoundingBox()),"Aura arrow must spawn outside caster collision box");
+        float before=player.getHealth();
+        var event=new net.minecraftforge.event.entity.living.LivingHurtEvent(player,
+                player.damageSources().arrow(arrow,player),4.0F);
+        com.mcstudio.weaponspirit.event.LifeEvents.onHurt(event);
+        check(event.isCanceled() && player.getHealth()>=before,"Aura arrow self hit must be canceled");
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void crystalExplosionOnlyFiltersCrystalPlayerExplosion(GameTestHelper helper) {
+        var level=helper.getLevel();
+        var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var crystal=net.minecraft.world.entity.EntityType.END_CRYSTAL.create(level);
+        check(crystal!=null,"Crystal exists");
+        var registry=level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
+        var playerExplosionHolder=registry.getHolder(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.DAMAGE_TYPE,
+                new net.minecraft.resources.ResourceLocation("minecraft","player_explosion"))).orElseThrow();
+        var genericHolder=registry.getHolderOrThrow(net.minecraft.world.damagesource.DamageTypes.GENERIC);
+        var crystalPlayerExplosion=new net.minecraft.world.damagesource.DamageSource(playerExplosionHolder,crystal,player);
+        var crystalOtherType=new net.minecraft.world.damagesource.DamageSource(genericHolder,crystal,player);
+        var playerAttack=new net.minecraft.world.damagesource.DamageSource(genericHolder,player,player);
+        check("explosion.player".equals(crystalPlayerExplosion.type().msgId()),
+                "PLAYER_EXPLOSION key maps to observed explosion.player source");
+        check(com.mcstudio.weaponspirit.event.LifeEvents.isEndCrystalExplosion(crystalPlayerExplosion),
+                "Player-attributed crystal explosion is environmental for weapon scaling");
+        check(!com.mcstudio.weaponspirit.event.LifeEvents.isEndCrystalExplosion(crystalOtherType),
+                "Other crystal direct damage types are not blanket-filtered");
+        check(!com.mcstudio.weaponspirit.event.LifeEvents.isEndCrystalExplosion(playerAttack),
+                "Normal direct player attack is preserved");
+        var bow=new ItemStack(Items.BOW);
+        bow.enchant(ModEnchantments.LIFE.get(),2);
+        LifeHelper.awaken(bow,LifePersona.SUNNY);
+        LifeHelper.setOwner(bow,player.getUUID(),player.getName().getString());
+        LifeHelper.setKills(bow,1000);
+        com.mcstudio.weaponspirit.evolution.PerkSet.add(bow,
+                com.mcstudio.weaponspirit.evolution.Perk.VIRTUE_HUMILITY,1.0D);
+        var target=helper.spawn(net.minecraft.world.entity.EntityType.COW,4,2,4);
+        var crystalHurt=new net.minecraftforge.event.entity.living.LivingHurtEvent(player,crystalPlayerExplosion,7.0F);
+        com.mcstudio.weaponspirit.event.LifeEvents.onHurt(crystalHurt);
+        com.mcstudio.weaponspirit.evolution.PerkEffects.onDealtDamage(crystalHurt);
+        check(Math.abs(crystalHurt.getAmount()-7.0F)<0.0001F,
+                "Crystal explosion does not inherit held weapon scaling");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,bow);
+        var melee=new net.minecraftforge.event.entity.living.LivingHurtEvent(target,playerAttack,7.0F);
+        com.mcstudio.weaponspirit.event.LifeEvents.onHurt(melee);
+        com.mcstudio.weaponspirit.evolution.PerkEffects.onDealtDamage(melee);
+        check(melee.getAmount()>7.0F,
+                "Direct player weapon attack still receives normal Spirit scaling: "+melee.getAmount());
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void meleeAutoTargetExcludesCasterTeammatesAndTheirPets(GameTestHelper helper) {
+        var level=helper.getLevel();
+        var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var teammate=net.minecraftforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"MeleeTeammate"));
+        var scoreboard=level.getScoreboard();
+        var team=scoreboard.addPlayerTeam("melee_auto_friends");
+        scoreboard.addPlayerToTeam(player.getScoreboardName(),team);
+        scoreboard.addPlayerToTeam(teammate.getGameProfile().getName(),team);
+        var ownPet=net.minecraft.world.entity.EntityType.WOLF.create(level);
+        var teammatePet=net.minecraft.world.entity.EntityType.WOLF.create(level);
+        var enemy=net.minecraft.world.entity.EntityType.COW.create(level);
+        check(ownPet!=null && teammatePet!=null && enemy!=null,"Target fixtures must exist");
+        ownPet.setTame(true); ownPet.setOwnerUUID(player.getUUID());
+        teammatePet.setTame(true); teammatePet.setOwnerUUID(teammate.getUUID());
+        check(!com.mcstudio.weaponspirit.event.LifeEvents.isMeleeTargetEligible(player,player),
+                "Caster is never an auto-attack target");
+        check(!com.mcstudio.weaponspirit.event.LifeEvents.isMeleeTargetEligible(player,teammate),
+                "Teammate player is excluded");
+        check(!com.mcstudio.weaponspirit.event.LifeEvents.isMeleeTargetEligible(player,ownPet),
+                "Caster-owned pet is excluded");
+        check(teammatePet.getOwnerUUID().equals(teammate.getUUID()),
+                "Teammate pet owner UUID matches teammate; owner="+teammatePet.getOwnerUUID()+" player="+teammate.getUUID());
+        check(scoreboard.getPlayersTeam(teammate.getGameProfile().getName())==team,
+                "Teammate profile name is present in scoreboard team");
+        check(!com.mcstudio.weaponspirit.event.LifeEvents.isMeleeTargetEligible(player,teammatePet),
+                "Any owned pet is excluded even when its owner is offline");
+        check(com.mcstudio.weaponspirit.event.LifeEvents.isMeleeTargetEligible(player,enemy),
+                "Enemy mob remains targetable");
         helper.succeed();
     }
 }

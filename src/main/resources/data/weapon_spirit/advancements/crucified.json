@@ -1,0 +1,13 @@
+{
+  "display": {
+    "icon": { "item": "minecraft:totem_of_undying" },
+    "title": { "translate": "advancements.weapon_spirit.crucified.title" },
+    "description": { "translate": "advancements.weapon_spirit.crucified.description" },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "parent": "weapon_spirit:root",
+  "criteria": { "unlock": { "trigger": "minecraft:impossible" } }
+}

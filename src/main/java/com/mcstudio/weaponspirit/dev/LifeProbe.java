@@ -28,9 +28,9 @@ public final class LifeProbe {
      */
     public static final boolean ENABLED = false;
 
-    private static final Path DIR = Paths.get(System.getProperty("user.home"), "Desktop", "临时日志");
+    private static final Path DIR = Paths.get("C:\\Users\\Administrator\\Desktop\\模组开发\\临时日志");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
-    private static final DateTimeFormatter FILE_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    private static final DateTimeFormatter FILE_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
     private static BufferedWriter writer;
     private static boolean failed;
@@ -50,7 +50,7 @@ public final class LifeProbe {
                 Path file = DIR.resolve("weapon-spirit-probe-" + LocalDateTime.now().format(FILE_STAMP) + ".log");
                 writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8,
                         StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-                write("PROBE", "日志文件：" + file.toAbsolutePath());
+                write("PROBE", "KILL AURA DIAGNOSTIC LOG: " + file.toAbsolutePath());
             }
             String message = args.length == 0 ? format : String.format(java.util.Locale.ROOT, format, args);
             write(tag, message);

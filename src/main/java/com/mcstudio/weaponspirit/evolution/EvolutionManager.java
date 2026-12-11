@@ -161,6 +161,9 @@ public final class EvolutionManager {
          * 如果这次选到的就是「命运偏爱」，等于消耗一层又得一层 —— 净收益为 0，不会累积，
          * 所以不需要额外的限制。`pick()` 里仍然只排掉一层旧 FATE。
          */
+        for (Perk virtue : Perk.virtues()) {
+            if (!SevenVirtues.eligible(weapon) || PerkSet.stacks(weapon, virtue) > 0) excluded.add(virtue);
+        }
         List<PerkSet.Instance> options = PerkSet.rollOptions(count, weapon.getItem() instanceof BowItem,
                 player.getRandom(), fate, epic ? Perk.Rarity.EPIC : Perk.Rarity.COMMON, ultimateUnlocked, excluded);
         OFFERS.put(player.getUUID(), new Offer(LifeHelper.weaponId(weapon), options, epic, fate));
@@ -287,6 +290,10 @@ public final class EvolutionManager {
         }
         PerkSet.Instance chosen = offer.options().get(index - 1);
         PerkSet.add(weapon, chosen.perk(), chosen.value());
+        SevenVirtues.syncDiligenceDurability(weapon);
+        if (chosen.perk() == Perk.VIRTUE_CHASTITY && LifeHelper.owner(weapon) == null) {
+            LifeHelper.setOwner(weapon, player.getUUID(), player.getName().getString());
+        }
         /*
          * 「命运偏爱」是一次性的：它让**这一次**选择多一个选项（且数值更好），
          * 选完就消耗掉，不能一直白嫖第 4 个选项（用户报的 bug）。
@@ -433,6 +440,13 @@ public final class EvolutionManager {
                         + String.format(Locale.ROOT, "%.1f", v) + com.mcstudio.weaponspirit.util.WsText.get("ui.EvolutionManager.376.1");
                 case ENDER_HUNTER -> "弹射物命中末影人时不再触发末影闪避（只能靠弓近战击杀末影人获得）";
                 // ---- 七大罪（传说 · 唯一 · 千杀后 · 仅傲娇/病娇） ----
+                case VIRTUE_CHASTITY -> SevenVirtues.describe(Perk.VIRTUE_CHASTITY);
+                case VIRTUE_TEMPERANCE -> SevenVirtues.describe(Perk.VIRTUE_TEMPERANCE);
+                case VIRTUE_CHARITY -> SevenVirtues.describe(Perk.VIRTUE_CHARITY);
+                case VIRTUE_DILIGENCE -> SevenVirtues.describe(Perk.VIRTUE_DILIGENCE);
+                case VIRTUE_KINDNESS -> SevenVirtues.describe(Perk.VIRTUE_KINDNESS);
+                case VIRTUE_PATIENCE -> SevenVirtues.describe(Perk.VIRTUE_PATIENCE);
+                case VIRTUE_HUMILITY -> SevenVirtues.describe(Perk.VIRTUE_HUMILITY);
                 case SIN_ENVY -> "对最大生命高于自己的目标追加真实伤害（最多 +50% 目标最大生命）；"
                         + "对更低的目标伤害最多 -90%";
                 case SIN_GLUTTONY -> "可吞噬食物：每 10 点饱食+饱和永久 +0.1 基础攻击力；"

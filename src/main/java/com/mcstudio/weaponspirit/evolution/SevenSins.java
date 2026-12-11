@@ -71,7 +71,12 @@ public final class SevenSins {
         if (weapon == null || weapon.isEmpty() || !LifeHelper.isLifeWeapon(weapon)) {
             return false;
         }
-        return LifeHelper.isAwakened(weapon) && LifeHelper.kills(weapon) >= LifeDialogueThreshold();
+        int killGate = com.mcstudio.weaponspirit.config.LifeConfig.sinsUnlockKills();
+        boolean personaGate = !com.mcstudio.weaponspirit.config.LifeConfig.moralPersonalityRestriction()
+                || LifeHelper.personaOrCold(weapon) == LifePersona.TAUNT
+                || LifeHelper.personaOrCold(weapon) == LifePersona.YANDERE;
+        return LifeHelper.isAwakened(weapon) && (killGate == 0 || LifeHelper.kills(weapon) >= killGate)
+                && personaGate;
     }
 
     /** 高好感门槛（千杀），与台词分层用的是同一个数。 */

@@ -65,6 +65,7 @@ public final class LifePanel {
     }
 
     private static String describe(Perk perk, double value, int stacks) {
+        if (perk.virtue()) return com.mcstudio.weaponspirit.evolution.SevenVirtues.describe(perk);
         String pct = String.format(Locale.ROOT, "%.1f%%", value * 100.0D);
         String total = stacks > 1 ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanel.68.0") + String.format(Locale.ROOT, "%.1f", value * stacks) + "）" : "";
         return switch (perk) {
@@ -89,6 +90,7 @@ public final class LifePanel {
             return;
         }
         boolean nowEnabled = PerkSet.toggle(weapon, perk);
+        com.mcstudio.weaponspirit.evolution.SevenVirtues.syncDiligenceDurability(weapon);
         player.displayClientMessage(net.minecraft.network.chat.Component
                 .literal(EvolutionManager.PerkText.name(new PerkSet.Instance(perk, 0.0D), weapon)
                         + "：" + (nowEnabled ? com.mcstudio.weaponspirit.util.WsText.get("ui.LifeEvents.264.1") : com.mcstudio.weaponspirit.util.WsText.get("ui.LifePanelScreen.167.0")))

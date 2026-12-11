@@ -36,6 +36,8 @@ public final class AdvancementGrants {
     public static final String SHIP_OF_THESEUS = "ship_of_theseus";
     /** 隐藏：用弓近战击杀末影人，第一次获得「末影猎杀者」。 */
     public static final String END_HUNTER = "end_hunter";
+    public static final String LUCIFER = "lucifer";
+    public static final String CRUCIFIED = "crucified";
 
     /**
      * 本次服务端进程里“判定要发”的成就（按玩家分）。

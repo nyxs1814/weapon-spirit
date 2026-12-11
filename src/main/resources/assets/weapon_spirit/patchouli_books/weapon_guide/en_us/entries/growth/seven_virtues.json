@@ -1,0 +1,53 @@
+{
+  "name": "Seven Virtues",
+  "icon": "minecraft:totem_of_undying",
+  "category": "weapon_spirit:growth",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Seven Virtues · Acquisition",
+      "text": "An awakened sunny or cold spirit weapon with at least 1,000 kills may roll a Virtue during epic-guaranteed choices. Each Virtue is unique per weapon. Existing Sins in older saves remain active. All perks can be toggled in the H panel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Selection configuration",
+      "text": "These are defaults: moralPerks.virtuesUnlockKills and sinsUnlockKills set separate kill gates; 0 removes the kill gate. Set personalityRestriction=false to disable personality restrictions for both pools."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Chastity",
+      "text": "Bound to its original owner; other players cannot pick up or transfer it through a container. Main-hand charge scales linearly to +150% damage (2.5x total) after 30 seconds. A faint cross appears after 15 seconds; at 30 seconds it brightens and leaves a tapered movement trail."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Temperance",
+      "text": "While held in the main hand, consuming food, potions, projectiles and other consumables in the offhand has a 67% chance to refund one item. Triggering it starts a shared 7-second cooldown. Totems use the same chance and cooldown."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Charity",
+      "text": "Halves only the extra spirit-growth bonus, not final damage. Every 4 seconds refreshes Strength and Absorption for 220 ticks on the wielder, nearby teammates, and their pets within 15 blocks. Level scales with this weapon's kills from I to 255 at 1,000,000 kills."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Diligence",
+      "text": "The weapon no longer loses durability and dropped copies survive lava and the void. It can still be repaired and used as an anvil or spirit-transfer material."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Kindness",
+      "text": "While held in the main hand, restores 3% of maximum health each second, rounded up to at least 1 point, until full."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Patience",
+      "text": "The first ordinary hit or sword wave leaves at least 1 health; Pride true damage, forced executions and ultimates are exempt. Later hits deal 120%, 140%, 160% of the initial damage, capped at 777%. A gap over 5 seconds resets the sequence."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Humility",
+      "text": "Has no effect alone. Each other enabled Virtue independently multiplies damage by 1.7."
+    }
+  ]
+}

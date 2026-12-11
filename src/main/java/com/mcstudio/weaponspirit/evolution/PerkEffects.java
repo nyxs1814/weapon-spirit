@@ -87,7 +87,8 @@ public final class PerkEffects {
         }
 
         // 朗基努斯之枪：削减生命上限
-        if (PerkSet.isEnabled(weapon, Perk.LONGINUS)) {
+        if (PerkSet.isEnabled(weapon, Perk.LONGINUS)
+                && !LifeRuntime.of(player).virtuePatienceFirstHitTargets.contains(target.getUUID())) {
             double pct = Math.min(0.20D, PerkSet.total(weapon, Perk.LONGINUS));
             if (pct > 0.0D) {
                 if (LifeHelper.hasBloodLonginus(weapon)) {
@@ -177,6 +178,10 @@ public final class PerkEffects {
             return; // 普通目标走原来的 hurt 链路即可
         }
 
+        if (SevenVirtues.active(weapon, Perk.VIRTUE_PATIENCE)
+                && SevenVirtues.nextPatienceHit(player, weapon, target) == 1) {
+            return; // This forced-damage entry bypasses hurt events, so protect its first hit here.
+        }
         // 免疫目标：直接削生命上限（没有 2 点保护，可以真的压死）
         double amount = target.getMaxHealth() * pct;
         pierceMaxHealthForced(player, target, (float) Math.max(1.0D, amount));
@@ -287,6 +292,7 @@ public final class PerkEffects {
         if (!(arrow.getOwner() instanceof ServerPlayer player)) {
             return;
         }
+        if (arrow.getPersistentData().getBoolean("ws_kill_aura_arrow")) return;
         ItemStack weapon = player.getMainHandItem();
         if (!LifeHelper.isLifeWeapon(weapon)) {
             return;
@@ -328,6 +334,16 @@ public final class PerkEffects {
             }
             arrow.setDeltaMovement(motion);
             arrow.hurtMarked = true;
+            if (arrow.getPersistentData().getBoolean("ws_kill_aura_arrow")) {
+                com.mcstudio.weaponspirit.LifeEnchant.LOGGER.info("[KILL_AURA_TRACE][SERVER][TICK] tick={} id={} pos={} motion={} speed={} owner={} onGround={} removed={} bbox={}",
+                        now, arrow.getUUID(), arrow.position(), arrow.getDeltaMovement(), arrow.getDeltaMovement().length(),
+                        arrow.getOwner() == null ? "null" : arrow.getOwner().getUUID(), arrow.onGround(),
+                        arrow.isRemoved(), arrow.getBoundingBox());
+                com.mcstudio.weaponspirit.dev.LifeProbe.logThrottled("ka:" + arrow.getUUID(), 50L, "KILL_AURA", "SERVER TICK tick=%d id=%s pos=%s motion=%s speed=%.4f owner=%s onGround=%s inGround=%s removed=%s bbox=%s",
+                        now, arrow.getUUID(), arrow.position(), arrow.getDeltaMovement(), arrow.getDeltaMovement().length(),
+                        arrow.getOwner() == null ? "null" : arrow.getOwner().getUUID(), arrow.onGround(),
+                        arrow.isRemoved(), arrow.getBoundingBox());
+            }
         }
     }
 
@@ -400,7 +416,29 @@ public final class PerkEffects {
     @SubscribeEvent
     public static void onLivingTick(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event) {
         LivingEntity entity = event.getEntity();
-        if (entity.level().isClientSide || !(entity instanceof net.minecraft.world.entity.Mob mob)) {
+        if (entity.level().isClientSide) return;
+        if (entity instanceof net.minecraft.world.entity.Mob carrier) {
+            ItemStack main = carrier.getMainHandItem();
+            ItemStack off = carrier.getOffhandItem();
+            ItemStack bound = SevenVirtues.active(main, Perk.VIRTUE_CHASTITY) ? main
+                    : SevenVirtues.active(off, Perk.VIRTUE_CHASTITY) ? off : ItemStack.EMPTY;
+            if (!bound.isEmpty()) {
+                UUID owner = LifeHelper.owner(bound);
+                if (owner != null && (carrier.getTarget() == null
+                        || !(carrier.getTarget() instanceof ServerPlayer targetPlayer)
+                        || !owner.equals(targetPlayer.getUUID()))) {
+                    carrier.setItemSlot(bound == main
+                            ? net.minecraft.world.entity.EquipmentSlot.MAINHAND
+                            : net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+                    if (carrier.level() instanceof ServerLevel server) {
+                        net.minecraft.world.entity.item.ItemEntity dropped = new net.minecraft.world.entity.item.ItemEntity(
+                                server, carrier.getX(), carrier.getY(), carrier.getZ(), bound.copy());
+                        server.addFreshEntity(dropped);
+                    }
+                }
+            }
+        }
+        if (!(entity instanceof net.minecraft.world.entity.Mob mob)) {
             return;
         }
         var data = mob.getPersistentData();
@@ -469,8 +507,9 @@ public final class PerkEffects {
             if (!(player.level() instanceof ServerLevel level)) {
                 return;
             }
-            AbstractArrow arrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
-            arrow.setPos(player.getX(), player.getEyeY() - 0.1D, player.getZ());
+            AbstractArrow arrow = new KillAuraArrow(level, player);
+            Vec3 spawnDirection = player.getLookAngle().normalize();
+            arrow.setPos(player.getEyePosition().add(spawnDirection.scale(player.getBbWidth() * 0.5D + 0.35D)));
             /*
              * 以前是「朝目标 + 固定上抬 0.15」，那是按原版重力拍的常数。
              * 一旦这把弓有「无视重力 / 神速」，下坠变小，固定的上抬就会把箭送到目标头顶。
@@ -479,6 +518,15 @@ public final class PerkEffects {
             Vec3 dir = auraAimDirection(player, target, 3.0F, auraGravityCut(weapon));
             arrow.shoot(dir.x, dir.y, dir.z, 3.0F, 0.0F);
             arrow.setBaseDamage(Math.max(2.0D, player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.35D));
+            arrow.getPersistentData().putBoolean("ws_kill_aura_arrow", true);
+            arrow.getPersistentData().putUUID("ws_kill_aura_owner", player.getUUID());
+            com.mcstudio.weaponspirit.LifeEnchant.LOGGER.info("[KILL_AURA_TRACE][SERVER][SPAWN] dim={} tick={} id={} owner={} pos={} motion={} target={} targetPos={} speed={} box={}",
+                    level.dimension().location(), now, arrow.getUUID(), player.getUUID(), arrow.position(),
+                    arrow.getDeltaMovement(), target.getUUID(), target.position(), arrow.getDeltaMovement().length(),
+                    arrow.getBoundingBox());
+            com.mcstudio.weaponspirit.dev.LifeProbe.log("KILL_AURA", "SERVER SPAWN dim=%s tick=%d id=%s owner=%s pos=%s motion=%s target=%s targetPos=%s speed=%.4f box=%s",
+                    level.dimension().location(), now, arrow.getUUID(), player.getUUID(), arrow.position(),
+                    arrow.getDeltaMovement(), target.getUUID(), target.position(), arrow.getDeltaMovement().length(), arrow.getBoundingBox());
             level.addFreshEntity(arrow);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 0.8F, 1.2F);
@@ -554,7 +602,9 @@ public final class PerkEffects {
     @SubscribeEvent
     public static void onDealtDamage(LivingHurtEvent event) {
         // 我们自己追加伤害时触发的事件，直接忽略（否则无限递归 / 双倍结算）
-        if (IN_HANDLER.get() || com.mcstudio.weaponspirit.evolution.SevenSins.inTrueDamage()) {
+        if (IN_HANDLER.get() || LifeEvents.applyingSecondaryDamage()
+                || com.mcstudio.weaponspirit.evolution.SevenSins.inTrueDamage()
+                || LifeEvents.isEndCrystalExplosion(event.getSource())) {
             return;
         }
         if (!(event.getSource().getEntity() instanceof ServerPlayer player) || player.level().isClientSide) {
@@ -565,6 +615,8 @@ public final class PerkEffects {
             return;
         }
         LivingEntity target = event.getEntity();
+        com.mcstudio.weaponspirit.event.LifeEvents.applyVirtueDamage(event, player, weapon);
+        if (event.isCanceled()) return;
         /*
          * 七大罪 · 嫉妒：目标最大生命更高 → 追加真实伤害；更低 → 按差距削减。
          * 放在最前面，后面的其它词条按调整后的数值继续算。
@@ -589,10 +641,18 @@ public final class PerkEffects {
     /** 伤害被上限压掉时用 setHealth 强破（「无限制」）。 */
     @SubscribeEvent
     public static void onDamageApplied(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
-        if (IN_HANDLER.get()) {
-            return;
-        }
         LivingEntity target = event.getEntity();
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
+            var patience = com.mcstudio.weaponspirit.util.LifeRuntime.of(attacker);
+            if (patience.virtuePatienceFirstHitTargets.contains(target.getUUID())) {
+                if (!IN_HANDLER.get() && !SevenSins.inTrueDamage())
+                    patience.virtuePatienceFirstHitTargets.remove(target.getUUID());
+                event.setAmount(Math.min(event.getAmount(), Math.max(0.0F, target.getHealth() - 1.0F)));
+                INTENDED.remove(target.getUUID());
+                return; // A bypass perk must not turn the protected first hit into a kill.
+            }
+        }
+        if (IN_HANDLER.get()) return;
         Float intended = INTENDED.remove(target.getUUID());
         if (intended == null || !(event.getSource().getEntity() instanceof ServerPlayer player)) {
             return;
@@ -696,7 +756,7 @@ public final class PerkEffects {
                 if (lateral.length() > halfWidth + victim.getBbWidth() * 0.5D) {
                     continue;
                 }
-                LifeEvents.applySecondaryDamage(player, victim, damage);
+                LifeEvents.applyVirtueSecondaryDamage(player, victim, damage);
             }
         } finally {
             IN_HANDLER.set(outer);
@@ -803,7 +863,7 @@ public final class PerkEffects {
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
                 center.getBoundingBox().inflate(radius),
                 e -> e.isAlive() && !e.isSpectator() && !isFriendly(player, e))) {
-            LifeEvents.applySecondaryDamage(player, victim, damage);
+            LifeEvents.applyVirtueSecondaryDamage(player, victim, damage);
         }
         // 表现层：命中这一刀同样甩出一道半月光刃（不再用原版 SWEEP_ATTACK 粒子）
         broadcastSlash(player, LifeHelper.personaOrCold(player.getMainHandItem()),
@@ -825,7 +885,7 @@ public final class PerkEffects {
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
                 new net.minecraft.world.phys.AABB(center, center).inflate(radius),
                 e -> e.isAlive() && !e.isSpectator() && !isFriendly(player, e))) {
-            LifeEvents.applySecondaryDamage(player, victim, damage);
+            LifeEvents.applyVirtueSecondaryDamage(player, victim, damage);
         }
         /*
          * 特效强度跟着半径走：普通爆炸箭半径 3.2 格，怠惰半档 5 倍、满档 10 倍。

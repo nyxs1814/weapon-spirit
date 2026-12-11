@@ -264,7 +264,8 @@ public final class UltimateManager {
      * 配置 {@code enableDurabilityBreak} 为 true 时允许把武器耗碎：碎掉会按常规流程变成残片。
      */
     private static int consumeDurability(ItemStack weapon, double costFactor) {
-        if (!weapon.isDamageableItem() || weapon.getMaxDamage() <= 0) {
+        if (!weapon.isDamageableItem() || weapon.getMaxDamage() <= 0
+                || SevenVirtues.active(weapon, Perk.VIRTUE_DILIGENCE)) {
             return 0;
         }
         int next = ultimateDamageAfter(weapon.getDamageValue(), weapon.getMaxDamage(), costFactor,

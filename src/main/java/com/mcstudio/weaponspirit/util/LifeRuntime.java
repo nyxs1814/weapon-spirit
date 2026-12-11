@@ -56,6 +56,23 @@ public final class LifeRuntime {
         public UUID sinSlothWeaponId;
         /** 怠惰：已经提示过哪一档（0 = 未满 30 秒，1 = 30 秒，2 = 60 秒满档）。 */
         public int sinSlothStage;
+        public UUID virtueHeldId;
+        public long virtueHeldSince;
+        public long virtueNextHeal;
+        public long virtueNextAura;
+        public final Map<UUID, Float> virtueAbsorptionGranted = new HashMap<>();
+        public long virtueNextUse;
+        public int virtuePatienceHits;
+        public final Map<UUID, Integer> virtuePatienceByTarget = new HashMap<>();
+        public final Map<UUID, Long> virtuePatienceTargetLastHit = new HashMap<>();
+        public final java.util.Set<UUID> virtuePatienceFirstHitTargets = new java.util.HashSet<>();
+        public long virtuePatienceLastHit;
+        public UUID virtuePatienceWeaponId;
+        public net.minecraft.world.item.ItemStack temperanceRestore = net.minecraft.world.item.ItemStack.EMPTY;
+        public net.minecraft.world.InteractionHand temperanceHand;
+        public long temperanceRestoreAt;
+        public int temperanceCountBefore;
+        public boolean temperanceConfirmed;
         /** 大招蓄力：结束刻与目标武器 id（0 表示没在蓄力）。 */
         public long chargeEndTick;
         public UUID chargeWeaponId;
