@@ -3054,14 +3054,14 @@ public final class LifeGameTests {
         state.sinSlothStage = 1;
         check(com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player) == 1,
                 "[SLOTH] 30 秒档应返回 1（5 倍剑气）");
-        check(state.sinSlothSince == 0L, "[SLOTH] 取走档位后必须清零");
+        check(state.sinSlothSince == Long.MIN_VALUE, "[SLOTH] 取走档位后必须清零");
 
         // 60 秒以上：满档
         state.sinSlothSince = now - 1_500L;
         state.sinSlothStage = 2;
         check(com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player) == 2,
                 "[SLOTH] 60 秒档应返回 2（10 倍剑气）");
-        check(state.sinSlothSince == 0L, "[SLOTH] 取走档位后必须清零");
+        check(state.sinSlothSince == Long.MIN_VALUE, "[SLOTH] 取走档位后必须清零");
         check(com.mcstudio.weaponspirit.evolution.SevenSins.consumeSloth(player) == 0,
                 "[SLOTH] 空蓄势再取只能是 0");
         helper.succeed();
@@ -3123,7 +3123,7 @@ public final class LifeGameTests {
                 "[SLOTH] 45 秒应已有可观加成");
 
         com.mcstudio.weaponspirit.evolution.SevenSins.onSwing(player);
-        check(state.sinSlothSince == 0L, "[SLOTH] 出手后蓄势必须清零，实际 " + state.sinSlothSince);
+        check(state.sinSlothSince == Long.MIN_VALUE, "[SLOTH] 出手后蓄势必须清零，实际 " + state.sinSlothSince);
         check(state.sinSlothStage == 0, "[SLOTH] 出手后蓄势档位要重置");
         check(com.mcstudio.weaponspirit.evolution.SevenSins.slothBonus(0L) == 0.0D,
                 "[SLOTH] 清零后这一刀不该再有蓄势加成");
@@ -3284,7 +3284,7 @@ public final class LifeGameTests {
                 near, player.damageSources().playerAttack(player), 4.0F);
         com.mcstudio.weaponspirit.event.LifeEvents.onHurt(event);
 
-        check(state.sinSlothSince == 0L, "[SLOTH] 挥砍后蓄势必须被取走");
+        check(state.sinSlothSince == Long.MIN_VALUE, "[SLOTH] 挥砍后蓄势必须被取走");
         check(baselineWaveDamage > 0.0F && farBefore - far.getHealth() > baselineWaveDamage * 4.0F,
                 "[SLOTH] Melee entry must pass 45-second charge to wave: baseline="
                         + baselineWaveDamage + " charged=" + (farBefore - far.getHealth()));
@@ -3319,7 +3319,7 @@ public final class LifeGameTests {
         var event = new net.minecraftforge.event.entity.player.ArrowLooseEvent(player, bow, level, 20, true);
         com.mcstudio.weaponspirit.event.LifeEvents.onArrowLoose(event);
 
-        check(state.sinSlothSince == 0L, "[SLOTH] 松手出箭后蓄势必须被取走");
+        check(state.sinSlothSince == Long.MIN_VALUE, "[SLOTH] 松手出箭后蓄势必须被取走");
         var pd = player.getPersistentData();
         check(pd.getInt("life_arrow_explosive_scale") == 10,
                 "[SLOTH] 满档应把这一箭标成 10 倍爆炸，实际 " + pd.getInt("life_arrow_explosive_scale"));

@@ -1276,7 +1276,7 @@ public final class LifeEvents {
         if (PerkSet.hasSin(weapon, Perk.SIN_SLOTH)) {
             com.mcstudio.weaponspirit.util.LifeRuntime.State sinState =
                     com.mcstudio.weaponspirit.util.LifeRuntime.of(player);
-            if (sinState.sinSlothSince > 0L) {
+            if (sinState.sinSlothSince != Long.MIN_VALUE) {
                 mult *= 1.0D + com.mcstudio.weaponspirit.evolution.SevenSins.slothBonus(
                         player.level().getGameTime() - sinState.sinSlothSince);
             }

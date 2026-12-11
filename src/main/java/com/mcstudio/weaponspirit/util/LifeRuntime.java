@@ -52,7 +52,7 @@ public final class LifeRuntime {
         /** 暴怒：下一次自伤的时间。 */
         public long sinWrathNextBurn;
         /** 怠惰：开始蓄势的游戏刻（0 = 没在蓄势）。 */
-        public long sinSlothSince;
+        public long sinSlothSince = Long.MIN_VALUE;
         public UUID sinSlothWeaponId;
         /** 怠惰：已经提示过哪一档（0 = 未满 30 秒，1 = 30 秒，2 = 60 秒满档）。 */
         public int sinSlothStage;

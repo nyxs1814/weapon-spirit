@@ -242,7 +242,7 @@ public final class SevenSins {
         // ---- 怠惰：蓄势计时（30 秒半档 / 60 秒满档，各打出一道剑气 + 提示）
         if (PerkSet.hasSin(held, Perk.SIN_SLOTH) && inHand) {
             var weaponId = LifeHelper.weaponId(held);
-            if (state.sinSlothSince <= 0L || !java.util.Objects.equals(state.sinSlothWeaponId, weaponId)) {
+            if (state.sinSlothSince == Long.MIN_VALUE || !java.util.Objects.equals(state.sinSlothWeaponId, weaponId)) {
                 state.sinSlothSince = now;
                 state.sinSlothStage = 0;
                 state.sinSlothWeaponId = weaponId;
@@ -267,7 +267,7 @@ public final class SevenSins {
                         .withStyle(net.minecraft.ChatFormatting.RED), true);
             }
         } else {
-            state.sinSlothSince = 0L;
+            state.sinSlothSince = Long.MIN_VALUE;
             state.sinSlothStage = 0;
             state.sinSlothWeaponId = null;
         }
@@ -307,11 +307,11 @@ public final class SevenSins {
      */
     public static int consumeSloth(ServerPlayer player) {
         LifeRuntime.State state = LifeRuntime.of(player);
-        if (state.sinSlothSince <= 0L) {
+        if (state.sinSlothSince == Long.MIN_VALUE) {
             return 0;
         }
         int tier = state.sinSlothStage;
-        state.sinSlothSince = 0L;
+        state.sinSlothSince = Long.MIN_VALUE;
         state.sinSlothStage = 0;
         return Math.max(0, Math.min(2, tier));
     }
@@ -323,7 +323,7 @@ public final class SevenSins {
      */
     public static double currentSlothBonus(ServerPlayer player) {
         LifeRuntime.State state = LifeRuntime.of(player);
-        if (state.sinSlothSince <= 0L) {
+        if (state.sinSlothSince == Long.MIN_VALUE) {
             return 0.0D;
         }
         return slothBonus(player.level().getGameTime() - state.sinSlothSince);
